@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router'
 import Icon from './Icon.jsx'
 import { Rings } from './Botanicals.jsx'
+import AccountMenu from '../account/AccountMenu.jsx'
 import './SiteNav.css'
 
 /** Sticky top navigation shared by both pages. NavLink sets aria-current="page" on the active link. */
@@ -28,6 +29,7 @@ export default function SiteNav() {
             </li>
           </ul>
         </nav>
+        <AccountMenu />
       </div>
     </header>
   )

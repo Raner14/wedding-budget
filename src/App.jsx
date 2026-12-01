@@ -1,15 +1,32 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Route, Routes, useLocation } from 'react-router'
 import { SvgDefs } from './components/Botanicals.jsx'
 import SiteNav from './components/SiteNav.jsx'
 import CalculatorPage from './pages/CalculatorPage.jsx'
 import TasksPage from './pages/TasksPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
+import AccountProvider from './account/AccountProvider.jsx'
+import AccountOverlays from './account/AccountOverlays.jsx'
+import { useAccount } from './account/accountContext.js'
+
+// Account pages are loaded only when visited, so guests never download them.
+const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'))
+const SignupPage = lazy(() => import('./pages/auth/SignupPage.jsx'))
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage.jsx'))
+const UpdatePasswordPage = lazy(() => import('./pages/auth/UpdatePasswordPage.jsx'))
+const AuthCallbackPage = lazy(() => import('./pages/auth/AuthCallbackPage.jsx'))
+const AccountPage = lazy(() => import('./pages/auth/AccountPage.jsx'))
 
 const SITE_NAME = 'מתחתנים בראש שקט'
 const TITLES = {
   '/': `${SITE_NAME} · מחשבון תקציב חתונה`,
   '/tasks': `המשימות שלנו · ${SITE_NAME}`,
+  '/login': `כניסה · ${SITE_NAME}`,
+  '/signup': `יצירת חשבון · ${SITE_NAME}`,
+  '/reset-password': `שחזור סיסמה · ${SITE_NAME}`,
+  '/update-password': `סיסמה חדשה · ${SITE_NAME}`,
+  '/auth/callback': `אימות · ${SITE_NAME}`,
+  '/account': `החשבון שלנו · ${SITE_NAME}`,
 }
 
 /**
@@ -34,21 +51,45 @@ function RouteAnnouncer() {
   return null
 }
 
-function App() {
+const ACCOUNT_ROUTES = [
+  ['/login', LoginPage],
+  ['/signup', SignupPage],
+  ['/reset-password', ResetPasswordPage],
+  ['/update-password', UpdatePasswordPage],
+  ['/auth/callback', AuthCallbackPage],
+  ['/account', AccountPage],
+]
+
+function AppRoutes() {
+  const { enabled } = useAccount()
   return (
-    <>
+    <Suspense fallback={<div className="app-inner"><p className="document-state" role="status"><span className="spinner" aria-hidden="true" /></p></div>}>
+      <Routes>
+        <Route path="/" element={<CalculatorPage />} />
+        <Route path="/tasks" element={<TasksPage />} />
+        {enabled && ACCOUNT_ROUTES.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
+  )
+}
+
+/**
+ * @param {{ account?: { enabled?: boolean, loadRuntime?: () => Promise<object> } }} props
+ *   Account options are for tests; in production they come from the public build configuration.
+ */
+function App({ account }) {
+  return (
+    <AccountProvider {...account}>
       <SvgDefs />
       <RouteAnnouncer />
       <a className="skip-link" href="#main-content">דלגו לתוכן הראשי</a>
       <div className="app">
         <SiteNav />
-        <Routes>
-          <Route path="/" element={<CalculatorPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <AccountOverlays />
+        <AppRoutes />
       </div>
-    </>
+    </AccountProvider>
   )
 }
 

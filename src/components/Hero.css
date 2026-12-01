@@ -93,3 +93,7 @@
   .hero-cta { margin-top: 32px; }
   .hero-perks { justify-content: flex-start; margin-top: 24px; font-size: 14px; }
 }
+
+/* A couple's own photo is centered (the default photo's focal point is specific to it). */
+.photo-frame img.couple-photo { object-position: 50% 50%; }
+.photo-add-link { color: var(--rose-600); font-weight: 600; font-size: 14px; }

@@ -42,3 +42,47 @@
 @media (min-width: 1024px) {
   .site-nav-inner { padding-inline: 32px; }
 }
+
+/* Account corner (only when accounts are enabled). */
+.site-nav-end { display: flex; align-items: center; gap: 6px; }
+.account-login { border: 1px solid var(--line); background: rgb(255 255 255 / .7); }
+.account-area { position: relative; display: flex; align-items: center; gap: 4px; }
+.account-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 180px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.account-chip svg { width: 18px; height: 18px; color: var(--rose-600); flex: none; }
+.account-chip-name { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-chip.is-loading { cursor: default; }
+.account-menu {
+  position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 50; width: min(280px, calc(100vw - 24px));
+  display: grid; gap: 4px; padding: 14px; border-radius: 20px;
+}
+.account-menu-head { display: grid; gap: 2px; margin: 0 0 6px; font-size: 14px; }
+.account-menu-head span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; text-align: end; }
+.account-menu-item {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border-radius: 12px; border: 0;
+  background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; text-align: start;
+}
+.account-menu-item:hover { background: var(--blush-50); }
+.account-menu-item svg { width: 18px; height: 18px; color: var(--gold-500); }
+.save-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.save-status-text { display: inline-flex; align-items: center; gap: 5px; }
+.save-status svg { width: 16px; height: 16px; color: var(--sage-600, #5C7A63); }
+.save-status.is-saving svg, .save-status.is-loading svg { color: var(--gold-500); }
+.save-status.is-offline svg, .save-status.is-auth svg { color: #A0742B; }
+.save-status.is-error svg, .save-status.is-conflict svg, .save-status.is-unsupported svg { color: #B4434F; }
+.save-status.is-compact { padding: 0 4px; }
+.account-menu .save-status { padding: 6px 10px; border-radius: 12px; background: var(--cream); }
+.link-btn { border: 0; background: none; padding: 4px; color: var(--rose-600); font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.modal-actions-column { flex-direction: column; }
+@media (min-width: 900px) {
+  .account-chip-name { display: inline; }
+}
+@media (max-width: 639px) {
+  .site-nav-inner { gap: 6px; }
+  .nav-link { padding-inline: 11px; }
+  .account-login { padding-inline: 10px; }
+  .account-login-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .account-chip { padding-inline: 10px; }
+}

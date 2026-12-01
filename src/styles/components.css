@@ -118,3 +118,14 @@
   .card { padding: 32px; }
   .card-title { font-size: 26px; }
 }
+
+/* Account-era shared bits: document loading state, spinner, footer actions. */
+.document-state { margin-top: 24px; text-align: center; }
+.document-state p { display: inline-flex; align-items: center; gap: 10px; margin: 0; color: var(--ink-soft); }
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--gold-300); border-top-color: var(--rose-500);
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.footer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

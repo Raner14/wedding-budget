@@ -51,6 +51,8 @@ export const taskActions = {
   toggled: (id) => ({ type: 'taskToggled', id }),
   removed: (id) => ({ type: 'taskRemoved', id }),
   restored: (task, index) => ({ type: 'taskRestored', task, index }),
+  /** Replaces the list with a document from elsewhere (another device, a backup). */
+  loaded: (data) => ({ type: 'tasksLoaded', data }),
 }
 
 /**
@@ -88,6 +90,9 @@ export function taskReducer(state, action) {
       tasks.splice(index, 0, action.task)
       return { ...state, tasks }
     }
+    case 'tasksLoaded':
+      return createInitialTaskState(action.data)
+
     default:
       return state
   }

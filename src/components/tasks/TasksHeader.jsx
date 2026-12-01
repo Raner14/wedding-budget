@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import Reveal from '../Reveal.jsx'
 import { Heart, Sprig } from '../Botanicals.jsx'
+import { useAccount } from '../../account/accountContext.js'
 
 /** The small arch crops by height: ~107px tall on phones, ~175px from 640px → rendered width × 16/9. */
 const MINI_SIZES = '(min-width: 640px) 311px, 191px'
 
 /** Compact page header for the task planner, echoing the calculator hero (arch photo, serif title). */
 export default function TasksHeader() {
+  const account = useAccount()
+  const isCouple = account.status === 'signed-in'
   const [photoFailed, setPhotoFailed] = useState(false)
   return (
     <Reveal as="section" className="tasks-hero" aria-labelledby="page-title">
@@ -17,7 +20,10 @@ export default function TasksHeader() {
       </div>
       <div className="mini-arch" aria-hidden="true">
         <div>
-          {!photoFailed && (
+          {isCouple && account.photoUrl && !photoFailed && (
+            <img className="couple-photo" src={account.photoUrl} alt="" decoding="async" onError={() => setPhotoFailed(true)} />
+          )}
+          {!isCouple && !photoFailed && (
             <picture>
               <source type="image/webp" srcSet="/images/couple-400.webp 400w, /images/couple-640.webp 640w" sizes={MINI_SIZES} />
               <img

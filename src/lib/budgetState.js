@@ -110,6 +110,8 @@ export const actions = {
   /** Accepts the migration suggestion: adds the expense and closes the notice. */
   prepaidReserveExpenseAdded: (expense) => ({ type: 'prepaidReserveExpenseAdded', expense }),
   reset: () => ({ type: 'reset' }),
+  /** Replaces everything with a document from elsewhere (another device, a backup). */
+  loaded: (data) => ({ type: 'loaded', data }),
 }
 
 /** Copies only the allowed string fields from a patch; IDs are immutable. */
@@ -180,6 +182,9 @@ function applyAction(state, action) {
 
     case 'reset':
       return createInitialState()
+
+    case 'loaded':
+      return createInitialState(action.data)
 
     default:
       return state

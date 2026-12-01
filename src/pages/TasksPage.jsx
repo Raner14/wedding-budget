@@ -11,20 +11,45 @@ import TaskList from '../components/tasks/TaskList.jsx'
 import { UNDO_TIMEOUT_MS } from '../components/undo.js'
 import { isStorageAvailable } from '../lib/safeStorage.js'
 import { createTask, MAX_TASKS, TASK_MESSAGES, taskActions, taskProgress, taskReducer } from '../lib/taskState.js'
-import { loadTasks, saveTasks } from '../lib/taskStorage.js'
+import { useDocumentSource } from '../account/accountContext.js'
+import DocumentState from '../components/DocumentState.jsx'
+import BackupButton from '../account/BackupButton.jsx'
 import './TasksPage.css'
 
 export default function TasksPage() {
-  const [state, dispatch] = useReducer(taskReducer, undefined, loadTasks)
+  const document = useDocumentSource('tasks')
+  if (document.status !== 'ready') {
+    return (
+      <div className="app-inner">
+        <main id="main-content" tabIndex={-1} className="tasks-page">
+          <TasksHeader />
+          <DocumentState state={document} what="המשימות" />
+        </main>
+      </div>
+    )
+  }
+  return <Tasks key={document.source.key} source={document.source} />
+}
+
+/** @param {{ source: object }} props  Where the tasks live: this browser (guest) or the account. */
+function Tasks({ source }) {
+  const isAccount = source.mode === 'account'
+  const [state, dispatch] = useReducer(taskReducer, source, (s) => s.loadState())
   const { tasks } = state
   /** Only the most recent deletion can be undone. */
   const [pendingUndo, setPendingUndo] = useState(null)
-  const [canSave] = useState(isStorageAvailable)
+  const [canSave] = useState(() => isAccount || isStorageAvailable())
   const listRef = useRef(null)
 
   useEffect(() => {
-    saveTasks({ tasks })
-  }, [tasks])
+    source.save({ tasks })
+  }, [source, tasks])
+
+  // A newer version from elsewhere (another device, a restored backup) replaces the list.
+  useEffect(() => source.onRemoteChange((doc) => {
+    dispatch(taskActions.loaded(doc))
+    setPendingUndo(null)
+  }), [source])
 
   useEffect(() => {
     if (!pendingUndo) return undefined
@@ -87,7 +112,8 @@ export default function TasksPage() {
               <p>הדפדפן לא מאפשר לשמור נתונים, ולכן המשימות יימחקו ברענון הדף.</p>
             </div>
           )}
-          <p>המשימות נשמרות רק בדפדפן שלכם ולא נשלחות לשום שרת.</p>
+          <p>{isAccount ? 'המשימות נשמרות בחשבון שלכם ומסונכרנות בין המכשירים.' : 'המשימות נשמרות רק בדפדפן שלכם ולא נשלחות לשום שרת.'}</p>
+          <div className="footer-actions"><BackupButton /></div>
         </SiteFooter>
       </div>
 

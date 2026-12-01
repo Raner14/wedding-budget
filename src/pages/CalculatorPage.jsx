@@ -20,11 +20,15 @@ import {
   PREPAID_RESERVE_EXPENSE_NAME,
 } from '../lib/budgetState.js'
 import { formatNumber } from '../lib/format.js'
-import { loadBudget, saveBudget } from '../lib/budgetStorage.js'
 import { isStorageAvailable } from '../lib/safeStorage.js'
 import { parseBudget, parseWhole } from '../lib/validation.js'
 import { calculateAttendingGuests } from '../lib/budget.js'
 import { UNDO_TIMEOUT_MS } from '../components/undo.js'
+import { useAccount, useDocumentSource } from '../account/accountContext.js'
+import DocumentState from '../components/DocumentState.jsx'
+import BackupButton from '../account/BackupButton.jsx'
+import { currentDocs } from '../account/currentDocs.js'
+import { saveRestorePoint } from '../data/restorePoint.js'
 import './CalculatorPage.css'
 
 /**
@@ -39,19 +43,42 @@ function attendingFrom(event, parsed) {
 }
 
 export default function CalculatorPage() {
-  const [state, dispatch] = useReducer(budgetReducer, undefined, loadBudget)
+  const document = useDocumentSource('budget')
+  if (document.status !== 'ready') {
+    return (
+      <div className="app-inner">
+        <Hero />
+        <main id="main-content" tabIndex={-1}><DocumentState state={document} what="התקציב" /></main>
+      </div>
+    )
+  }
+  return <Calculator key={document.source.key} source={document.source} />
+}
+
+/** @param {{ source: object }} props  Where the budget lives: this browser (guest) or the account. */
+function Calculator({ source }) {
+  const account = useAccount()
+  const isAccount = source.mode === 'account'
+  const [state, dispatch] = useReducer(budgetReducer, source, (s) => s.loadState())
   const { event, expenses, familyGifts, notices, lastValidValues } = state
   /** Only the most recent deletion can be undone. */
   const [pendingUndo, setPendingUndo] = useState(null)
   const [highlightId, setHighlightId] = useState(null)
-  const [canSave] = useState(isStorageAvailable)
+  const [canSave] = useState(() => isAccount || isStorageAvailable())
   /** Bumped by "start over" so temporary UI state (scenario sliders) resets too. */
   const [resetCount, setResetCount] = useState(0)
 
-  // Persist the raw input on every change. Failures are tolerated (private mode, quota).
+  // Persist the raw input on every change. Failures are tolerated (private mode, quota);
+  // in an account, the sync engine saves to the cloud (debounced) and keeps unsaved edits.
   useEffect(() => {
-    saveBudget({ event, expenses, familyGifts, notices })
-  }, [event, expenses, familyGifts, notices])
+    source.save({ event, expenses, familyGifts, notices })
+  }, [source, event, expenses, familyGifts, notices])
+
+  // A newer version from elsewhere (another device, a restored backup) replaces the form.
+  useEffect(() => source.onRemoteChange((doc) => {
+    dispatch(actions.loaded(doc))
+    setPendingUndo(null)
+  }), [source])
 
   // Auto-dismiss the undo toast. A newer deletion replaces it and restarts the timer.
   useEffect(() => {
@@ -95,6 +122,8 @@ export default function CalculatorPage() {
 
   function handleResetAll() {
     if (!window.confirm('למחוק את כל הנתונים ולהתחיל מחדש?')) return
+    // A recovery copy, restorable from "גיבוי ושחזור".
+    saveRestorePoint(isAccount ? account.user.id : null, currentDocs(account), 'reset')
     flushSync(() => {
       dispatch(actions.reset())
       setResetCount((n) => n + 1)
@@ -170,9 +199,12 @@ export default function CalculatorPage() {
           <p>
             התוצאות הן הערכה בלבד ואינן מהוות ייעוץ פיננסי. כל המחירים כוללים מע״מ.
             <br />
-            הנתונים נשמרים רק בדפדפן שלכם ולא נשלחים לשום שרת.
+            {isAccount ? 'הנתונים נשמרים בחשבון שלכם ומסונכרנים בין המכשירים.' : 'הנתונים נשמרים רק בדפדפן שלכם ולא נשלחים לשום שרת.'}
           </p>
-          <button type="button" className="btn btn-ghost" onClick={handleResetAll}>התחל מחדש</button>
+          <div className="footer-actions">
+            <BackupButton />
+            <button type="button" className="btn btn-ghost" onClick={handleResetAll}>התחל מחדש</button>
+          </div>
         </SiteFooter>
       </div>
 
