@@ -6,7 +6,6 @@ import CalculatorPage from './pages/CalculatorPage.jsx'
 import TasksPage from './pages/TasksPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import AccountProvider from './account/AccountProvider.jsx'
-import AccountOverlays from './account/AccountOverlays.jsx'
 import { useAccount } from './account/accountContext.js'
 
 // Account pages are loaded only when visited, so guests never download them.
@@ -16,6 +15,7 @@ const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage.jsx'
 const UpdatePasswordPage = lazy(() => import('./pages/auth/UpdatePasswordPage.jsx'))
 const AuthCallbackPage = lazy(() => import('./pages/auth/AuthCallbackPage.jsx'))
 const AccountPage = lazy(() => import('./pages/auth/AccountPage.jsx'))
+const AccountOverlays = lazy(() => import('./account/AccountOverlays.jsx'))
 
 const SITE_NAME = 'מתחתנים בראש שקט'
 const TITLES = {
@@ -60,6 +60,13 @@ const ACCOUNT_ROUTES = [
   ['/account', AccountPage],
 ]
 
+/** Import / conflict dialogs and account notices — only for signed-in couples. */
+function SignedInOverlays() {
+  const { status } = useAccount()
+  if (status !== 'signed-in') return null
+  return <Suspense fallback={null}><AccountOverlays /></Suspense>
+}
+
 function AppRoutes() {
   const { enabled } = useAccount()
   return (
@@ -86,7 +93,7 @@ function App({ account }) {
       <a className="skip-link" href="#main-content">דלגו לתוכן הראשי</a>
       <div className="app">
         <SiteNav />
-        <AccountOverlays />
+        <SignedInOverlays />
         <AppRoutes />
       </div>
     </AccountProvider>

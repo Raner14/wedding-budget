@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
-import { backupFileName, createBackup, downloadText } from '../data/backup.js'
 import { useAccount } from './accountContext.js'
 import { coupleNames } from './coupleName.js'
 import { currentDocs } from './currentDocs.js'
@@ -57,6 +56,7 @@ function SignedInMenu({ account }) {
   }
 
   async function downloadAndLeave() {
+    const { backupFileName, createBackup, downloadText } = await import('../data/backup.js')
     downloadText(createBackup(currentDocs(account)), backupFileName())
     await leaveKeepingChanges()
   }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accountsEnabled, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../config.js'
 import { KINDS, isEmptyDoc } from '../data/docs.js'
 import { guestSources } from '../data/guestSource.js'
-import { createSyncEngine } from '../data/syncEngine.js'
 import { sameData } from '../data/stableJson.js'
 import { readJSON, writeJSON } from '../lib/safeStorage.js'
 import { AccountContext, GUEST_ACCOUNT, importHandledKey, profileCacheKey, useEngineSnapshot } from './accountContext.js'
@@ -105,6 +104,9 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
     setProfileError(null)
     setWedding(profile)
     if (!enginesRef.current) {
+      // Loaded only for signed-in couples (guests never need the sync code).
+      const { createSyncEngine } = await import('../data/syncEngine.js')
+      if (userRef.current?.id !== signedInUser.id || enginesRef.current) return
       const created = {}
       for (const kind of KINDS) created[kind] = createSyncEngine({ kind, userId: signedInUser.id, weddingId: profile.id, api: rt.api })
       enginesRef.current = created

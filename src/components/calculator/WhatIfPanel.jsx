@@ -36,7 +36,8 @@ function changeText(value, base, kind) {
   if (diff === 0) return 'ללא שינוי'
   if (kind === 'rate') return `${signed(diff, `${Math.abs(diff)}`)} נקודות אחוז`
   const pct = base > 0 ? ` (${signed(diff, `${Math.round((Math.abs(diff) * 100) / base)}%`)})` : ''
-  return `${signed(diff, formatMoney(Math.abs(diff)))}${pct}`
+  // Plain digits + ₪ (no Intl bidi marks): the chip is rendered left-to-right.
+  return `${signed(diff, `${formatNumber(Math.abs(diff))} ₪`)}${pct}`
 }
 
 function voiceText(value, base, unitWord) {
@@ -126,7 +127,7 @@ function Slider({ id, label, numberLabel, icon, kind, value, base, min, max, max
             <span>בנתונים <bdi>{kind === 'rate' ? `${base}%` : formatMoney(base)}</bdi></span>
             <Icon name="arrowLeft" strokeWidth={2} />
             <span>בתרחיש <bdi className="strong">{kind === 'rate' ? `${value}%` : formatMoney(value)}</bdi></span>
-            <span className={`slider-change${value === base ? '' : value > base ? ' is-up' : ' is-down'}`}><bdi>{changeText(value, base, kind)}</bdi></span>
+            <span className={`slider-change${value === base ? '' : value > base ? ' is-up' : ' is-down'}`}><bdi dir="ltr">{changeText(value, base, kind)}</bdi></span>
           </>
         )}
       </p>
