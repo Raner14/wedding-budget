@@ -9,5 +9,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.js'],
     include: ['src/**/*.test.{js,jsx}'],
     restoreMocks: true,
+    // UI tests render the whole app in jsdom; a loaded machine (e.g. local Supabase in Docker) can exceed 5s.
+    testTimeout: 20_000,
   },
 })
