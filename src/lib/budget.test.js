@@ -341,15 +341,22 @@ describe('properties over many deterministic random budgets (R6, R7, no double c
 })
 
 describe('applyScenario', () => {
-  const neutral = { mealPriceChangePct: 0, attendanceRate: 70, giftChangePct: 0 }
+  const neutral = { mealPrice: 380, attendanceRate: 70, averageGift: 450 }
 
-  it('changes nothing with neutral adjustments', () => {
+  it('changes nothing with the baseline values', () => {
     expect(applyScenario(LOSS_SAMPLE, neutral)).toEqual(LOSS_SAMPLE)
   })
 
-  it('applies the meal price change to the regular AND the reserve meal price', () => {
+  it('uses exact shekel amounts with ₪1 precision', () => {
+    const s = applyScenario(PROFIT_SAMPLE, { mealPrice: 351, attendanceRate: 85, averageGift: 504 })
+    expect(s).toMatchObject({ mealPrice: 351, averageGift: 504 })
+    // 255×351 + 30,000 = 119,505 ; gifts 255×504 = 128,520 → +9,015
+    expect(calculateBudget(s).balance).toBe(9_015)
+  })
+
+  it('moves an overridden reserve meal price by the same percentage as the regular price', () => {
     const v = { ...LOSS_SAMPLE, minimumMeals: 0, reserveAvailable: 10, reserveGuests: 10, reserveMealPrice: 200 }
-    const s = applyScenario(v, { ...neutral, mealPriceChangePct: 10 })
+    const s = applyScenario(v, { ...neutral, mealPrice: 418 }) // +10%
     expect(s.mealPrice).toBe(418)
     expect(s.reserveMealPrice).toBe(220)
     const r = calculateBudget(s)
@@ -359,30 +366,43 @@ describe('applyScenario', () => {
 
   it('keeps "same as …" overrides following their base value', () => {
     const v = makeValues({ mealPrice: 300, averageGift: 400, reserveMealPrice: null, reserveGift: null })
-    const s = applyScenario(v, { mealPriceChangePct: 10, attendanceRate: 0, giftChangePct: -10 })
+    const s = applyScenario(v, { mealPrice: 330, attendanceRate: 0, averageGift: 360 })
     expect(s).toMatchObject({ mealPrice: 330, reserveMealPrice: null, averageGift: 360, reserveGift: null })
   })
 
-  it('applies the gift change to an overridden reserve-guest gift too', () => {
-    const s = applyScenario(makeValues({ averageGift: 400, reserveGift: 300 }), { mealPriceChangePct: 0, attendanceRate: 0, giftChangePct: 20 })
+  it('moves an overridden reserve-guest gift by the same percentage as the average gift', () => {
+    const s = applyScenario(makeValues({ averageGift: 400, reserveGift: 300 }), { mealPrice: 0, attendanceRate: 0, averageGift: 480 })
     expect(s.reserveGift).toBe(360)
   })
 
-  it('does not change reserve guests or family gifts', () => {
-    const v = makeValues({ reserveAvailable: 10, reserveGuests: 5, familyGiftsEnabled: true, familyGifts: family(10_000) })
-    const s = applyScenario(v, { mealPriceChangePct: 30, attendanceRate: 50, giftChangePct: -30 })
-    expect(s.reserveGuests).toBe(5)
-    expect(s.familyGifts).toEqual(v.familyGifts)
+  it('rounds proportional overrides to whole shekels, half up (R3)', () => {
+    // 30 × 11/10 = 33 ; 25 × 15/10 = 37.5 → 38 ; 50 × 47/50 = 47
+    const v = makeValues({ mealPrice: 10, reserveMealPrice: 25, averageGift: 50, reserveGift: 50 })
+    expect(applyScenario(v, { mealPrice: 15, attendanceRate: 0, averageGift: 47 })).toMatchObject({ reserveMealPrice: 38, reserveGift: 47 })
   })
 
-  it('rounds adjusted amounts to whole shekels, half up (R3)', () => {
-    const s = applyScenario(makeValues({ mealPrice: 10, reserveMealPrice: 30, averageGift: 50 }), { mealPriceChangePct: 5, attendanceRate: 0, giftChangePct: -5 })
-    expect(s).toMatchObject({ mealPrice: 11, reserveMealPrice: 32, averageGift: 48 })
+  it('with a base of 0, moves the override by the same shekel difference', () => {
+    const v = makeValues({ mealPrice: 0, reserveMealPrice: 100, averageGift: 0, reserveGift: 200 })
+    expect(applyScenario(v, { mealPrice: 30, attendanceRate: 0, averageGift: 50 })).toMatchObject({ reserveMealPrice: 130, reserveGift: 250 })
+  })
+
+  it('leaves an override unchanged when its base is unchanged', () => {
+    const v = makeValues({ mealPrice: 0, reserveMealPrice: 100 })
+    expect(applyScenario(v, { mealPrice: 0, attendanceRate: 0, averageGift: 0 }).reserveMealPrice).toBe(100)
+  })
+
+  it('does not change reserve guests, family gifts, expenses or the minimum', () => {
+    const v = makeValues({ minimumMeals: 100, reserveAvailable: 10, reserveGuests: 5, familyGiftsEnabled: true, familyGifts: family(10_000), expenses: expenses(500) })
+    const s = applyScenario(v, { mealPrice: 999, attendanceRate: 50, averageGift: 1 })
+    expect(s.reserveGuests).toBe(5)
+    expect(s.minimumMeals).toBe(100)
+    expect(s.familyGifts).toEqual(v.familyGifts)
+    expect(s.expenses).toEqual(v.expenses)
   })
 
   it('does not mutate its input', () => {
     const frozen = deepFreeze(structuredClone(LOSS_SAMPLE))
-    expect(() => applyScenario(frozen, { mealPriceChangePct: 10, attendanceRate: 50, giftChangePct: 10 })).not.toThrow()
+    expect(() => applyScenario(frozen, { mealPrice: 400, attendanceRate: 50, averageGift: 500 })).not.toThrow()
   })
 })
 

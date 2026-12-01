@@ -4,30 +4,105 @@ import Reveal from '../Reveal.jsx'
 import { Sprig } from '../Botanicals.jsx'
 import { applyScenario, calculateBudget } from '../../lib/budget.js'
 import { formatMoney, formatNumber } from '../../lib/format.js'
+import { MAX_MONEY, parseWhole } from '../../lib/validation.js'
 import { STATUS } from './summaryView.js'
+import { moneyRange } from './scenarioRange.js'
 import './WhatIfPanel.css'
 
-const RATE_MIN = 50
+const RATE_MIN = 30
 const RATE_MAX = 100
+/** Money slider range when the entered value is 0 (nothing to anchor around). */
+const EMPTY_MEAL_MAX = 1_000
+const EMPTY_GIFT_MAX = 2_000
+const PAGE_STEP = 10
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
-const pctText = (v) => (v === 0 ? '0%' : `${v > 0 ? '+' : '−'}${Math.abs(v)}%`)
-const pctVoice = (v, what) => (v === 0 ? `ללא שינוי ב${what}` : `${v > 0 ? 'עלייה' : 'ירידה'} של ${Math.abs(v)} אחוזים ב${what}`)
+const pos = (value, min, max) => (max === min ? 0 : ((clamp(value, min, max) - min) / (max - min)) * 100)
 
-/** Track fill as a CSS gradient; centered sliders fill from the middle (0%). */
-function fillStyle(value, min, max, centered) {
-  const pos = ((value - min) / (max - min)) * 100
-  const [a, b] = centered ? [Math.min(50, pos), Math.max(50, pos)] : [0, pos]
+/** Track fill as a CSS gradient, from `from` (the baseline, or the start) to the value. */
+function fillStyle(value, min, max, from) {
+  const p = pos(value, min, max)
+  const f = from === null ? 0 : pos(from, min, max)
+  const [a, b] = [Math.min(f, p), Math.max(f, p)]
   const track = 'rgb(210 193 172 / .45)'
   return { '--fill': `linear-gradient(to right, ${track} ${a}%, #D9B77E ${a}%, #C98A8F ${b}%, ${track} ${b}%)` }
 }
 
-function Slider({ id, label, icon, value, min, max, step, centered, output, valueText, hint, scale, disabled, onChange }) {
+const signed = (n, text) => `${n > 0 ? '+' : '−'}${text}`
+
+/** "+₪35 (+10%)" — the change against the entered value. */
+function changeText(value, base, kind) {
+  const diff = value - base
+  if (diff === 0) return 'ללא שינוי'
+  if (kind === 'rate') return `${signed(diff, `${Math.abs(diff)}`)} נקודות אחוז`
+  const pct = base > 0 ? ` (${signed(diff, `${Math.round((Math.abs(diff) * 100) / base)}%`)})` : ''
+  return `${signed(diff, formatMoney(Math.abs(diff)))}${pct}`
+}
+
+function voiceText(value, base, unitWord) {
+  const diff = value - base
+  const change = diff === 0 ? 'כמו בנתונים שהזנתם' : `${Math.abs(diff)} ${unitWord === 'אחוזי הגעה' ? 'נקודות אחוז' : 'שקלים'} ${diff > 0 ? 'יותר' : 'פחות'} מהנתונים שהזנתם`
+  return `${value} ${unitWord}, ${change}`
+}
+
+/**
+ * Whole-number field kept in sync with its slider. While typing, the raw text is kept;
+ * a valid value is applied immediately, an invalid one shows an error and the scenario
+ * keeps the last valid value. Leaving the field shows the applied value again.
+ */
+function ScenarioNumber({ id, label, value, max, unit, disabled, onChange }) {
+  const [draft, setDraft] = useState(null)
+  let error = null
+  if (draft !== null) {
+    const parsed = parseWhole(draft)
+    if ('error' in parsed) error = parsed.error
+    else if (parsed.value > max) error = `עד ${formatNumber(max)}`
+  }
+
+  function handleChange(text) {
+    setDraft(text)
+    const parsed = parseWhole(text)
+    if (text.trim() !== '' && 'value' in parsed && parsed.value <= max) onChange(parsed.value)
+  }
+
+  const errorId = `${id}-error`
+  return (
+    <div className="scenario-number">
+      <div className={`input-wrap${error ? ' is-invalid' : ''}`}>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          dir="ltr"
+          aria-label={label}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error ? errorId : undefined}
+          disabled={disabled}
+          value={draft ?? (disabled ? '' : formatNumber(value))}
+          onChange={(e) => handleChange(e.target.value)}
+          onFocus={(e) => { setDraft(disabled ? '' : String(value)); e.target.select?.() }}
+          onBlur={() => setDraft(null)}
+        />
+        <span className="unit" aria-hidden="true">{unit}</span>
+      </div>
+      {error && <p className="scenario-error" id={errorId} role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function Slider({ id, label, numberLabel, icon, kind, value, base, min, max, maxInput, unit, fillFrom, valueText, scale, hint, disabled, onChange }) {
+  function handleKeyDown(e) {
+    if (e.key !== 'PageUp' && e.key !== 'PageDown') return
+    e.preventDefault()
+    onChange(clamp(clamp(value, min, max) + (e.key === 'PageUp' ? PAGE_STEP : -PAGE_STEP), min, max))
+  }
+
   return (
     <div className="slider-field">
       <div className="slider-top">
         <label htmlFor={id}><Icon name={icon} />{label}</label>
-        <output htmlFor={id} dir="ltr">{output}</output>
+        <ScenarioNumber id={`${id}-value`} label={numberLabel} value={value} max={maxInput} unit={unit} disabled={disabled} onChange={onChange} />
       </div>
       <input
         id={id}
@@ -35,15 +110,26 @@ function Slider({ id, label, icon, value, min, max, step, centered, output, valu
         dir="ltr"
         min={min}
         max={max}
-        step={step}
-        value={value}
+        step={1}
+        value={clamp(value, min, max)}
         disabled={disabled}
         aria-valuetext={valueText}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        style={fillStyle(value, min, max, centered)}
+        aria-describedby={`${id}-compare ${id}-hint`}
+        style={fillStyle(value, min, max, fillFrom)}
         onChange={(e) => onChange(Number(e.target.value))}
+        onKeyDown={handleKeyDown}
       />
-      <div className="slider-scale" dir="ltr" aria-hidden="true">{scale.map((s) => <span key={s}>{s}</span>)}</div>
+      <div className="slider-scale" dir="ltr" aria-hidden="true">{scale.map((s, i) => <span key={i}>{s}</span>)}</div>
+      <p className="slider-compare" id={`${id}-compare`} data-testid={`${id}-compare`}>
+        {disabled ? '—' : (
+          <>
+            <span>בנתונים <bdi>{kind === 'rate' ? `${base}%` : formatMoney(base)}</bdi></span>
+            <Icon name="arrowLeft" strokeWidth={2} />
+            <span>בתרחיש <bdi className="strong">{kind === 'rate' ? `${value}%` : formatMoney(value)}</bdi></span>
+            <span className={`slider-change${value === base ? '' : value > base ? ' is-up' : ' is-down'}`}><bdi>{changeText(value, base, kind)}</bdi></span>
+          </>
+        )}
+      </p>
       <p className="slider-hint" id={`${id}-hint`}>{hint}</p>
     </div>
   )
@@ -51,37 +137,40 @@ function Slider({ id, label, icon, value, min, max, step, centered, output, valu
 
 /**
  * Step 3 — explore scenarios without touching the entered data.
- * Slider positions are temporary UI state (not persisted).
+ * Simulated values are temporary UI state (never persisted). Each one is null until the
+ * user changes it, meaning "follow the entered value" — so editing the form still shows
+ * through, and reset always returns to the CURRENT entered values.
  *
  * @param {{ values: object | null, disabledReason: string | null }} props
  *   `values` are the current valid budget values; null disables the panel.
  */
 export default function WhatIfPanel({ values, disabledReason }) {
-  const [mealPct, setMealPct] = useState(0)
-  const [giftPct, setGiftPct] = useState(0)
-  /** null = follow the entered attendance rate exactly. */
+  const [mealOverride, setMealOverride] = useState(null)
+  const [giftOverride, setGiftOverride] = useState(null)
   const [rateOverride, setRateOverride] = useState(null)
 
   const enabled = values !== null
+  const baseMeal = values?.mealPrice ?? 0
+  const baseGift = values?.averageGift ?? 0
   const baseRate = values?.attendanceRate ?? RATE_MAX
-  const sliderRate = rateOverride ?? clamp(baseRate, RATE_MIN, RATE_MAX)
-  const isNeutral = mealPct === 0 && giftPct === 0 && rateOverride === null
+  const meal = mealOverride ?? baseMeal
+  const gift = giftOverride ?? baseGift
+  const rate = rateOverride ?? baseRate
+  const mealRange = moneyRange(baseMeal, EMPTY_MEAL_MAX)
+  const giftRange = moneyRange(baseGift, EMPTY_GIFT_MAX)
+  const isNeutral = mealOverride === null && giftOverride === null && rateOverride === null
 
   let scenario = null
   if (enabled) {
-    const scenarioValues = applyScenario(values, {
-      mealPriceChangePct: mealPct,
-      attendanceRate: rateOverride ?? values.attendanceRate,
-      giftChangePct: giftPct,
-    })
+    const scenarioValues = applyScenario(values, { mealPrice: meal, attendanceRate: rate, averageGift: gift })
     const base = calculateBudget(values)
     const result = calculateBudget(scenarioValues)
     scenario = { values: scenarioValues, result, diff: result.balance - base.balance }
   }
 
   function reset() {
-    setMealPct(0)
-    setGiftPct(0)
+    setMealOverride(null)
+    setGiftOverride(null)
     setRateOverride(null)
   }
 
@@ -96,7 +185,7 @@ export default function WhatIfPanel({ values, disabledReason }) {
         <div>
           <p className="card-kicker">שלב 3</p>
           <h3 id="whatif-title" className="card-title">ומה אם...?</h3>
-          <p className="card-desc">הזיזו את הסליידרים כדי לבחון תרחישים. הנתונים שהזנתם לא ישתנו. אורחי הרזרבה ומתנות המשפחה נשארים כפי שהזנתם.</p>
+          <p className="card-desc">הזיזו את הסליידרים או הקלידו סכום מדויק כדי לבחון תרחישים. הנתונים שהזנתם לא ישתנו. אורחי הרזרבה ומתנות המשפחה נשארים כפי שהזנתם.</p>
         </div>
       </div>
 
@@ -111,23 +200,27 @@ export default function WhatIfPanel({ values, disabledReason }) {
         <Slider
           id="scenario-meal"
           label="המנה מתייקרת?"
+          numberLabel="מחיר מנה בתרחיש (₪)"
           icon="dish"
-          value={mealPct} min={-30} max={30} step={5} centered
-          output={pctText(mealPct)}
-          valueText={pctVoice(mealPct, 'מחיר המנה')}
-          scale={['−30%', '0', '+30%']}
-          hint={scenario && `מחיר מנה בתרחיש: ${formatMoney(scenario.values.mealPrice)}${scenario.result.reserveMealsBilled > 0 && scenario.values.reserveMealPrice !== null ? ` · רזרבה: ${formatMoney(scenario.values.reserveMealPrice)}` : ''}`}
+          kind="money"
+          value={meal} base={baseMeal} min={mealRange.min} max={mealRange.max} maxInput={MAX_MONEY} unit="₪"
+          fillFrom={baseMeal}
+          valueText={voiceText(meal, baseMeal, 'שקלים למנה')}
+          scale={[formatMoney(mealRange.min), formatMoney(mealRange.max)]}
+          hint={scenario && scenario.result.reserveMealsBilled > 0 && scenario.values.reserveMealPrice !== null ? `מנת רזרבה בתרחיש: ${formatMoney(scenario.values.reserveMealPrice)} (משתנה באותו אחוז)` : ''}
           disabled={!enabled}
-          onChange={setMealPct}
+          onChange={setMealOverride}
         />
         <Slider
           id="scenario-rate"
           label="פחות אורחים מגיעים?"
+          numberLabel="אחוז הגעה בתרחיש (%)"
           icon="users"
-          value={sliderRate} min={RATE_MIN} max={RATE_MAX} step={1}
-          output={`${rateOverride ?? baseRate}%`}
-          valueText={`${rateOverride ?? baseRate} אחוזי הגעה`}
-          scale={['50%', '75%', '100%']}
+          kind="rate"
+          value={rate} base={baseRate} min={RATE_MIN} max={RATE_MAX} maxInput={100} unit="%"
+          fillFrom={null}
+          valueText={voiceText(rate, baseRate, 'אחוזי הגעה')}
+          scale={[`${RATE_MIN}%`, '65%', '100%']}
           hint={scenario && `≈ ${formatNumber(scenario.result.baseGuests)} אורחים מגיעים (מתוך ${formatNumber(values.invitedGuests)})${scenario.result.reserveGuests > 0 ? ` + ${formatNumber(scenario.result.reserveGuests)} מהרזרבה` : ''}`}
           disabled={!enabled}
           onChange={setRateOverride}
@@ -135,14 +228,16 @@ export default function WhatIfPanel({ values, disabledReason }) {
         <Slider
           id="scenario-gift"
           label="המתנות משתנות?"
+          numberLabel="מתנה ממוצעת בתרחיש (₪)"
           icon="gift"
-          value={giftPct} min={-30} max={30} step={5} centered
-          output={pctText(giftPct)}
-          valueText={pctVoice(giftPct, 'מתנה הממוצעת')}
-          scale={['−30%', '0', '+30%']}
-          hint={scenario && `מתנה ממוצעת בתרחיש: ${formatMoney(scenario.values.averageGift)}${scenario.values.reserveGift !== null && scenario.result.reserveGuests > 0 ? ` · רזרבה: ${formatMoney(scenario.values.reserveGift)}` : ''}`}
+          kind="money"
+          value={gift} base={baseGift} min={giftRange.min} max={giftRange.max} maxInput={MAX_MONEY} unit="₪"
+          fillFrom={baseGift}
+          valueText={voiceText(gift, baseGift, 'שקלים למתנה')}
+          scale={[formatMoney(giftRange.min), formatMoney(giftRange.max)]}
+          hint={scenario && scenario.values.reserveGift !== null && scenario.result.reserveGuests > 0 ? `מתנת אורח רזרבה בתרחיש: ${formatMoney(scenario.values.reserveGift)} (משתנה באותו אחוז)` : ''}
           disabled={!enabled}
-          onChange={setGiftPct}
+          onChange={setGiftOverride}
         />
       </div>
 

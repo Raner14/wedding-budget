@@ -7,7 +7,7 @@
  *
  * Rounding rules (documented in the architecture, enforced by tests):
  *  R1  baseGuests = round(invited × rate / 100), half rounds up.
- *  R3  scenario-adjusted prices/gifts round to whole shekels (half up).
+ *  R3  scenario-adjusted reserve overrides round to whole shekels (half up).
  *  R4  all sums/products are exact integers — no intermediate rounding.
  *  R6  breakEvenGift: the MINIMUM whole-shekel average gift that yields balance ≥ 0.
  *  R7  breakEvenMealPrice: the MAXIMUM whole-shekel regular meal price that keeps balance ≥ 0.
@@ -172,40 +172,45 @@ export function calculateBudget(v) {
 }
 
 /**
- * Applies a percentage change to a whole-shekel amount, rounding half up (R3).
- * Multiplies before dividing so the intermediate value is an exact integer.
- * @param {number} amount
- * @param {number} changePct  e.g. 10 for +10%, -5 for −5%.
+ * An explicit reserve override follows a scenario change of its base value by the SAME
+ * PERCENTAGE: reserve × scenario / base, rounded to whole shekels, half up (R3).
+ * Multiplies before dividing so halves are exact. With a base of 0 there is no percentage,
+ * so the override moves by the same shekel difference instead (never below 0).
+ * null ("same as …") stays null and simply follows its base.
+ *
+ * @param {number|null} override  Reserve meal price / reserve gift override.
+ * @param {number} base           The entered regular value.
+ * @param {number} scenario       The simulated regular value.
  */
-function adjustByPercent(amount, changePct) {
-  return Math.round((amount * (100 + changePct)) / 100)
+export function followProportionally(override, base, scenario) {
+  if (override === null) return null
+  if (scenario === base) return override
+  if (base === 0) return Math.max(0, override + scenario)
+  return Math.round((override * scenario) / base)
 }
 
-/** Adjusts an optional override; null ("same as …") stays null and follows its base. */
-const adjustOptional = (amount, changePct) => (amount === null ? null : adjustByPercent(amount, changePct))
-
 /**
- * @typedef {Object} ScenarioAdjustments
- * @property {number} mealPriceChangePct  Applied to the regular AND the reserve meal price.
- * @property {number} attendanceRate      Replaces the base attendance rate (percent).
- * @property {number} giftChangePct       Applied to the average gift and the reserve-guest gift.
+ * @typedef {Object} ScenarioValues
+ * @property {number} mealPrice       Simulated regular meal price (₪). Reserve meal price override follows proportionally.
+ * @property {number} attendanceRate  Replaces the base attendance rate (percent).
+ * @property {number} averageGift     Simulated average gift (₪). Reserve gift override follows proportionally.
  */
 
 /**
  * Returns a NEW values object for a what-if scenario. The input is not mutated.
- * Reserve guests and family gifts are not changed by scenarios.
+ * Reserve guests, family gifts, expenses and the guaranteed minimum are not changed by scenarios.
  *
  * @param {BudgetValues} values
- * @param {ScenarioAdjustments} adjustments
+ * @param {ScenarioValues} scenario  Whole, non-negative numbers.
  * @returns {BudgetValues}
  */
-export function applyScenario(values, { mealPriceChangePct, attendanceRate, giftChangePct }) {
+export function applyScenario(values, { mealPrice, attendanceRate, averageGift }) {
   return {
     ...values,
-    mealPrice: adjustByPercent(values.mealPrice, mealPriceChangePct),
-    reserveMealPrice: adjustOptional(values.reserveMealPrice, mealPriceChangePct),
+    mealPrice,
+    reserveMealPrice: followProportionally(values.reserveMealPrice, values.mealPrice, mealPrice),
     attendanceRate,
-    averageGift: adjustByPercent(values.averageGift, giftChangePct),
-    reserveGift: adjustOptional(values.reserveGift, giftChangePct),
+    averageGift,
+    reserveGift: followProportionally(values.reserveGift, values.averageGift, averageGift),
   }
 }

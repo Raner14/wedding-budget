@@ -50,3 +50,25 @@
   .whatif { margin-top: 28px; }
   .sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 }
+
+/* Precise scenario values: a numeric field next to each slider, and baseline → scenario. */
+.slider-top { flex-wrap: wrap; }
+.scenario-number { flex: none; width: 112px; }
+.scenario-number .input-wrap { min-height: 44px; padding: 0 4px 0 10px; border-radius: 14px; }
+.scenario-number .input-wrap input { min-width: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; }
+.scenario-number .unit { padding: 2px 8px; }
+.scenario-number input:disabled { cursor: not-allowed; }
+.scenario-error { margin: 4px 0 0; font-size: 12px; color: #A8323F; }
+.slider-compare {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0;
+  font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.slider-compare svg { width: 14px; height: 14px; color: var(--gold-500); }
+.slider-compare .strong { color: var(--ink); font-weight: 700; }
+.slider-change { padding: 1px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink-soft); }
+.slider-change.is-up { color: #8A5A2B; border-color: var(--gold-300); }
+.slider-change.is-down { color: #4E6B55; border-color: rgb(92 122 99 / .35); }
+.slider-hint:empty { display: none; }
+@media (max-width: 379px) {
+  .scenario-number { width: 100%; }
+}
