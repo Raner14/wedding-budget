@@ -30,7 +30,7 @@ export default function SaveStatus({ onRetry, onOpenConflict, compact = false })
   }, [lastMergedAt])
   if (!sync) return null
   const merged = sync.status === 'saved' && lastMergedAt && lastMergedAt !== expiredMerge
-  const text = merged ? 'עודכן עם שינויים ממכשיר אחר' : TEXT[sync.status]
+  const text = merged ? 'נשמר · כולל שינויים ממכשיר אחר' : TEXT[sync.status]
   return (
     <span className={`save-status is-${sync.status}${compact ? ' is-compact' : ''}`} data-testid="save-status">
       <span role="status" aria-live="polite" className="save-status-text">

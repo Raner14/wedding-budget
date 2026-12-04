@@ -282,13 +282,12 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Hebrew e-mails (local stack). In production, paste the same files in Auth → Email Templates.
+      "template": {
+        "confirmation": { "subject": "אישור האימייל · מתחתנים בראש שקט", "content_path": "./supabase/templates/confirmation.html" },
+        "recovery": { "subject": "בחירת סיסמה חדשה · מתחתנים בראש שקט", "content_path": "./supabase/templates/recovery.html" },
+        "email_change": { "subject": "אישור כתובת אימייל חדשה · מתחתנים בראש שקט", "content_path": "./supabase/templates/email_change.html" }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

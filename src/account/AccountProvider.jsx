@@ -48,6 +48,8 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
   const [recovery, setRecovery] = useState(false)
   /** True once the stored session (or one arriving in an e-mail link) has been checked. */
   const [authReady, setAuthReady] = useState(false)
+  /** Why the couple just left ('signed-out' | 'deleted'): pages send them home, not to the login page. */
+  const [exitReason, setExitReason] = useState(null)
 
   const runtimePromise = useRef(null)
   const userRef = useRef(null)
@@ -132,6 +134,7 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
     }
     if (userRef.current) stopEngines({ clearSaved: false })
     userRef.current = nextUser
+    setExitReason(null)
     setUser(nextUser)
     setWedding(null)
     setStatus('signed-in')
@@ -250,6 +253,7 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
       await runtime?.auth.signOut()
     } finally {
       signingOut.current = false
+      setExitReason('signed-out')
       becomeGuest()
     }
   }, [runtime, stopEngines, becomeGuest])
@@ -282,6 +286,7 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
           try { globalThis.localStorage?.removeItem(`wedding-budget:account:${userId}:${suffix}`) } catch { /* unavailable */ }
         }
       }
+      setExitReason('deleted')
       becomeGuest()
     } finally {
       signingOut.current = false
@@ -307,6 +312,7 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
       importOffer,
       recovery,
       authReady,
+      exitReason,
       ensureRuntime,
       updateWedding,
       setPhoto,
@@ -318,7 +324,7 @@ export default function AccountProvider({ children, enabled = accountsEnabled, l
       clearRecovery: () => setRecovery(false),
       dismissPhotoNotice: () => setPhotoNotice(null),
     }
-  }, [enabled, status, user, wedding, engines, runtime, photoUrl, photoNotice, profileError, importOffer, recovery, authReady,
+  }, [enabled, status, user, wedding, engines, runtime, photoUrl, photoNotice, profileError, importOffer, recovery, authReady, exitReason,
     ensureRuntime, updateWedding, setPhoto, requestSignOut, finishSignOut, deleteAccount, retryProfile, finishImport])
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>

@@ -14,6 +14,7 @@ const DELETE_WORD = 'מחיקה'
 
 export default function AccountPage() {
   const account = useAuthRuntime()
+  if (account.status === 'guest' && account.exitReason) return <Navigate to="/" replace />
   if (account.status === 'guest' && account.authReady !== false) return <Navigate to="/login" replace />
   if (account.status !== 'signed-in' || !account.wedding) {
     return <AuthLayout title="החשבון שלנו"><p role="status"><span className="spinner" aria-hidden="true" /> טוענים…</p></AuthLayout>
