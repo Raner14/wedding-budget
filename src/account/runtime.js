@@ -35,8 +35,18 @@ async function call(promise) {
   return result.data
 }
 
+/** Requests never hang forever (a stalled mobile connection): after 30s they fail and are retried. */
+const REQUEST_TIMEOUT_MS = 30_000
+function fetchWithTimeout(input, init = {}) {
+  const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined
+  let signal = init.signal ?? timeout
+  if (init.signal && timeout && typeof AbortSignal.any === 'function') signal = AbortSignal.any([init.signal, timeout])
+  return fetch(input, { ...init, signal })
+}
+
 export function createRuntime({ url, key, origin = globalThis.location?.origin ?? '' }) {
   const supabase = createClient(url, key, {
+    global: { fetch: fetchWithTimeout },
     auth: {
       flowType: 'pkce',
       storageKey: AUTH_STORAGE_KEY,

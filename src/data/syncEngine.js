@@ -211,7 +211,8 @@ export function createSyncEngine({ kind, userId, weddingId, api, win = globalThi
       if (dirty) schedulePush(0)
     }
     phase = 'ready'
-    if (!dirty && !conflict && (status === 'offline' || status === 'auth' || status === 'error')) status = 'saved'
+    // Nothing left to save → never leave a stale "saving…" / "offline" behind.
+    if (!dirty && !conflict && !pushing) status = 'saved'
     emit()
   }
 
@@ -384,10 +385,21 @@ export function createSyncEngine({ kind, userId, weddingId, api, win = globalThi
     return true
   }
 
-  const onOnline = () => { if (status === 'offline') { failures = 0; retry() } }
+  /** Back online, or back to the tab: save anything pending now (whatever the last status was). */
+  function resume() {
+    if (stopped || conflict) return
+    if (dirty || status === 'offline' || status === 'auth' || status === 'error') {
+      failures = 0
+      if (retryTimer) { timers.clearTimeout(retryTimer); retryTimer = null }
+      retry()
+    } else {
+      refresh()
+    }
+  }
+  const onOnline = () => resume()
   const onHide = () => { if (win?.document?.visibilityState === 'hidden') push() }
   const onPageHide = () => push()
-  const onFocus = () => refresh()
+  const onFocus = () => { if (win?.document?.visibilityState !== 'hidden') resume() }
 
   function start() {
     win?.addEventListener('online', onOnline)
@@ -422,6 +434,7 @@ export function createSyncEngine({ kind, userId, weddingId, api, win = globalThi
     refresh,
     resolveConflict,
     replaceWith,
+    resume,
     clearCacheIfSaved,
     getSnapshot,
     subscribe(listener) {

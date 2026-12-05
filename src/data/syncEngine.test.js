@@ -183,6 +183,34 @@ describe('sync engine — saving', () => {
   })
 })
 
+describe('sync engine — recovery', () => {
+  it('coming back online saves pending edits even when the status was not "offline"', async () => {
+    const e = device()
+    await e.start()
+    cloud.failNext('client') // a failure that does not auto-retry
+    e.update(withEvent(emptyDoc('budget'), { invitedGuests: '190' }))
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    expect(e.getSnapshot().status).toBe('error')
+    e.resume()
+    await flushAsync()
+    expect(cloud.row(WID, 'budget').data.event.invitedGuests).toBe('190')
+    expect(e.getSnapshot()).toMatchObject({ status: 'saved', dirty: false })
+  })
+
+  it('a rejected save whose merge leaves nothing to save ends "saved", not "saving"', async () => {
+    const start = withEvent(emptyDoc('budget'), { mealPrice: '300' })
+    cloud.write(WID, 'budget', start)
+    const e = device()
+    await e.start()
+    const same = withEvent(emptyDoc('budget'), { mealPrice: '320' })
+    cloud.write(WID, 'budget', same) // the other device made the very same change
+    e.update(same)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flushAsync()
+    expect(e.getSnapshot()).toMatchObject({ status: 'saved', dirty: false })
+  })
+})
+
 describe('sync engine — concurrent edits', () => {
   it('a stale save is rejected; non-overlapping changes merge and are saved', async () => {
     const start = withEvent(emptyDoc('budget'), { mealPrice: '300', averageGift: '400' })
