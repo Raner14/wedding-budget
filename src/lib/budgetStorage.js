@@ -5,7 +5,8 @@
  * is restored as typed so the user sees the field error instead of silent loss.
  *
  * Storage keys (newest first):
- *  - `wedding-budget:v3` (current)  — written on every change.
+ *  - `wedding-budget:v4` (current)  — written on every change. Adds payment tracking.
+ *  - `wedding-budget:v3`            — same budget without payments (they default to 0).
  *  - `wedding-budget:v2` (previous) — reserve billing models "as needed" / "prepaid".
  *  - `wedding-budget:v1` (legacy)   — cost-only "reserve meals".
  * Older keys are read once (only when no newer data exists) and migrated. They are
@@ -18,6 +19,7 @@ import {
   createDefaultExpenses,
   createDefaultFamilyGifts,
   createDefaultNotices,
+  createDefaultPayments,
   createExpense,
   createFamilyGift,
   createInitialState,
@@ -28,7 +30,8 @@ import {
 } from './budgetState.js'
 import { EVENT_FIELDS, MAX_EXPENSE_NAME_LENGTH, MAX_FAMILY_LABEL_LENGTH, parseBudget, parseWhole } from './validation.js'
 
-export const BUDGET_STORAGE_KEY = 'wedding-budget:v3'
+export const BUDGET_STORAGE_KEY = 'wedding-budget:v4'
+export const V3_BUDGET_STORAGE_KEY = 'wedding-budget:v3'
 export const PREVIOUS_BUDGET_STORAGE_KEY = 'wedding-budget:v2'
 export const LEGACY_BUDGET_STORAGE_KEY = 'wedding-budget:v1'
 const MAX_VALUE_LENGTH = 20
@@ -39,8 +42,11 @@ const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v, max, fallback) => (typeof v === 'string' ? v.slice(0, max) : fallback)
 const amountOrNull = (v) => (Number.isInteger(v) && v >= 0 && v <= MAX_STORED_AMOUNT ? v : null)
 
-/** Sanitizes a list of `{ id, <nameKey>, amount }` rows, repairing missing/duplicate IDs. */
-function sanitizeRows(list, { max, nameKey, nameMax, makeId }) {
+/**
+ * Sanitizes a list of `{ id, <nameKey>, amount, ...extraKeys }` rows, repairing missing/duplicate
+ * IDs. Missing extra values (e.g. `paid` in budgets saved before payments existed) become ''.
+ */
+function sanitizeRows(list, { max, nameKey, nameMax, makeId, extraKeys = [] }) {
   const seen = new Set()
   return (Array.isArray(list) ? list : [])
     .filter(isObject)
@@ -49,12 +55,16 @@ function sanitizeRows(list, { max, nameKey, nameMax, makeId }) {
       let id = typeof item.id === 'string' && item.id !== '' ? item.id.slice(0, MAX_ID_LENGTH) : ''
       if (id === '' || seen.has(id)) id = makeId()
       seen.add(id)
-      return { id, [nameKey]: str(item[nameKey], nameMax, ''), amount: str(item.amount, MAX_VALUE_LENGTH, '') }
+      const row = { id, [nameKey]: str(item[nameKey], nameMax, ''), amount: str(item.amount, MAX_VALUE_LENGTH, '') }
+      for (const key of extraKeys) row[key] = str(item[key], MAX_VALUE_LENGTH, '')
+      return row
     })
 }
 
 const sanitizeExpenses = (list) =>
-  sanitizeRows(list, { max: MAX_EXPENSES, nameKey: 'name', nameMax: MAX_EXPENSE_NAME_LENGTH, makeId: () => createExpense().id })
+  sanitizeRows(list, {
+    max: MAX_EXPENSES, nameKey: 'name', nameMax: MAX_EXPENSE_NAME_LENGTH, makeId: () => createExpense().id, extraKeys: ['paid'],
+  })
 
 function sanitizeFamilyGifts(data) {
   const family = isObject(data) ? data : {}
@@ -84,19 +94,39 @@ function sanitizeNotice(notice) {
   }
 }
 
-/**
- * Current format (version 3).
- * @param {unknown} data
- * @returns {{ event: object, expenses: object[], familyGifts: object, notices: object } | null}
- */
-export function sanitizeBudget(data) {
-  if (!isObject(data) || data.version !== STATE_VERSION) return null
+function sanitizePayments(data) {
+  const payments = isObject(data) ? data : {}
+  return { venuePaid: str(payments.venuePaid, MAX_VALUE_LENGTH, createDefaultPayments().venuePaid) }
+}
+
+/** Fields shared by versions 3 and 4. */
+function sanitizeV3Fields(data) {
   return {
     event: sanitizeEvent(data.event),
     expenses: sanitizeExpenses(data.expenses),
     familyGifts: sanitizeFamilyGifts(data.familyGifts),
     notices: { prepaidReserve: sanitizeNotice(isObject(data.notices) ? data.notices.prepaidReserve : null) },
   }
+}
+
+/**
+ * Current format (version 4).
+ * @param {unknown} data
+ * @returns {{ event: object, expenses: object[], familyGifts: object, notices: object, payments: object } | null}
+ */
+export function sanitizeBudget(data) {
+  if (!isObject(data) || data.version !== STATE_VERSION) return null
+  return { ...sanitizeV3Fields(data), payments: sanitizePayments(data.payments) }
+}
+
+/**
+ * Version 3: identical apart from payment tracking, which starts at 0 (nothing paid yet).
+ * Every stored value is kept as it was.
+ * @param {unknown} data
+ */
+export function migrateV3Budget(data) {
+  if (!isObject(data) || data.version !== 3) return null
+  return { ...sanitizeV3Fields(data), payments: createDefaultPayments() }
 }
 
 /**
@@ -135,6 +165,7 @@ export function migratePreviousBudget(data) {
     expenses: sanitizeExpenses(data.expenses),
     familyGifts: sanitizeFamilyGifts(data.familyGifts),
     notices: createDefaultNotices(),
+    payments: createDefaultPayments(),
   }
   const stored = isObject(data.event) ? data.event : {}
   return stored.reserveModel === 'prepaid' && hasReserveMeals(migrated.event.reserveAvailable)
@@ -169,6 +200,7 @@ export function migrateLegacyBudget(data) {
     expenses: sanitizeExpenses(data.expenses),
     familyGifts: createDefaultFamilyGifts(),
     notices: createDefaultNotices(),
+    payments: createDefaultPayments(),
   }
   return hadReserve ? withPrepaidReserveNotice(migrated, reserveMeals) : migrated
 }
@@ -177,6 +209,7 @@ export function migrateLegacyBudget(data) {
 export function loadBudget() {
   const data =
     sanitizeBudget(readJSON(BUDGET_STORAGE_KEY)) ??
+    migrateV3Budget(readJSON(V3_BUDGET_STORAGE_KEY)) ??
     migratePreviousBudget(readJSON(PREVIOUS_BUDGET_STORAGE_KEY)) ??
     migrateLegacyBudget(readJSON(LEGACY_BUDGET_STORAGE_KEY))
   return createInitialState(data ?? { event: createDefaultEvent(), expenses: createDefaultExpenses() })

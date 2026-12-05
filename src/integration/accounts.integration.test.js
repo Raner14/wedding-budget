@@ -223,6 +223,62 @@ describe('two devices of the same couple', () => {
   })
 })
 
+describe('payment tracking in the cloud document', () => {
+  const withPayments = ({ photographer = '', dj = '', venue = '' }) => ({
+    ...withEvent({ invitedGuests: '200', attendanceRate: '100', mealPrice: '350' }),
+    expenses: [
+      { id: 'photographer', name: 'צלם', amount: '13,000', paid: photographer },
+      { id: 'dj', name: 'די-ג׳יי', amount: '6,000', paid: dj },
+    ],
+    payments: { venuePaid: venue },
+  })
+
+  it('stores payments in the existing document (version 4), private to the couple, synced and conflict-checked', async () => {
+    await createConfirmedUser('payer')
+    await createConfirmedUser('stranger')
+    const phone = await device('payer')
+    const laptop = await device('payer')
+    const stranger = await device('stranger')
+    const wid = phone.wedding.id
+    const engine = (d, userId) => createSyncEngine({ kind: 'budget', userId, weddingId: wid, api: d.rt.api, win: null })
+    const e1 = engine(phone, 'pay-phone')
+    const e2 = engine(laptop, 'pay-laptop')
+    await e1.start()
+    await e2.start()
+
+    e1.update(withPayments({}))
+    expect(await e1.flush()).toBe(true)
+    await e2.retry()
+
+    // Different payments on each device → both kept.
+    e1.update(withPayments({ photographer: '3,000' }))
+    expect(await e1.flush()).toBe(true)
+    e2.update(withPayments({ dj: '1,000', venue: '20,000' }))
+    expect(await e2.flush()).toBe(true)
+    const row = await phone.rt.api.fetchDocument(wid, 'budget')
+    expect(row.data).toEqual(withPayments({ photographer: '3,000', dj: '1,000', venue: '20,000' }))
+    const { data: meta } = await phone.rt.client.from('wedding_documents').select('schema_version').eq('wedding_id', wid).eq('kind', 'budget').single()
+    expect(meta.schema_version).toBe(4)
+
+    // The same payment changed on both → conflict; nothing is overwritten.
+    await e1.retry()
+    e1.update(withPayments({ photographer: '5,000', dj: '1,000', venue: '20,000' }))
+    expect(await e1.flush()).toBe(true)
+    e2.update(withPayments({ photographer: '4,000', dj: '1,000', venue: '20,000' }))
+    expect(await e2.flush()).toBe(false)
+    expect(e2.getSnapshot().conflict.conflicts.map((c) => c.id)).toEqual(['expenses:photographer.paid'])
+    expect((await phone.rt.api.fetchDocument(wid, 'budget')).data.expenses[0].paid).toBe('5,000')
+
+    // Another account cannot read or overwrite the payments.
+    await expect(stranger.rt.api.fetchDocument(wid, 'budget')).rejects.toMatchObject({ kind: 'client' })
+    const before = await phone.rt.api.fetchDocument(wid, 'budget')
+    expect(await stranger.rt.api.saveDocument(wid, 'budget', withPayments({ venue: '1' }), 4, before.revision, false)).toBeNull()
+    expect((await phone.rt.api.fetchDocument(wid, 'budget')).data.payments.venuePaid).toBe('20,000')
+    e1.stop()
+    e2.stop()
+  })
+})
+
 describe('account deletion', () => {
   it('deletes the user, their documents and their photos — and nothing of anyone else', async () => {
     const user = await createConfirmedUser('leaving')

@@ -5,9 +5,11 @@ import {
   loadBudget,
   migrateLegacyBudget,
   migratePreviousBudget,
+  migrateV3Budget,
   PREVIOUS_BUDGET_STORAGE_KEY,
   sanitizeBudget,
   saveBudget,
+  V3_BUDGET_STORAGE_KEY,
 } from './budgetStorage.js'
 import { actions, budgetReducer, createInitialState, PREPAID_RESERVE_EXPENSE_NAME } from './budgetState.js'
 import { calculateBudget } from './budget.js'
@@ -64,9 +66,10 @@ describe('safeStorage', () => {
   })
 })
 
-describe('current format (version 3)', () => {
+describe('current format (version 4)', () => {
   it('uses its own key; older keys are separate', () => {
-    expect([BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY]).toEqual(['wedding-budget:v3', 'wedding-budget:v2', 'wedding-budget:v1'])
+    expect([BUDGET_STORAGE_KEY, V3_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY])
+      .toEqual(['wedding-budget:v4', 'wedding-budget:v3', 'wedding-budget:v2', 'wedding-budget:v1'])
   })
 
   it('returns defaults when nothing is stored', () => {
@@ -89,13 +92,16 @@ describe('current format (version 3)', () => {
   it('stores only versioned raw input', () => {
     saveBudget(createInitialState())
     const saved = JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))
-    expect(Object.keys(saved)).toEqual(['version', 'event', 'expenses', 'familyGifts', 'notices'])
-    expect(saved.version).toBe(3)
+    expect(Object.keys(saved)).toEqual(['version', 'event', 'expenses', 'familyGifts', 'notices', 'payments'])
+    expect(saved.version).toBe(4)
   })
 
   it('restores invalid-but-well-formed input as typed (no silent reset)', () => {
-    store(BUDGET_STORAGE_KEY, { version: 3, event: { mealPrice: '12א', reserveGuests: '9' }, expenses: [] })
-    expect(loadBudget().event).toMatchObject({ mealPrice: '12א', reserveGuests: '9' })
+    store(BUDGET_STORAGE_KEY, { version: 4, event: { mealPrice: '12א', reserveGuests: '9' }, expenses: [{ id: 'a', name: 'צלם', amount: '1', paid: '5x' }], payments: { venuePaid: '-3' } })
+    const loaded = loadBudget()
+    expect(loaded.event).toMatchObject({ mealPrice: '12א', reserveGuests: '9' })
+    expect(loaded.expenses[0].paid).toBe('5x')
+    expect(loaded.payments.venuePaid).toBe('-3')
   })
 
   it('falls back to defaults when reading throws or saving fails', () => {
@@ -106,14 +112,14 @@ describe('current format (version 3)', () => {
   })
 })
 
-describe('sanitizeBudget (version 3)', () => {
-  it.each([['a string', 'hello'], ['an array', []], ['null', null], ['an unknown version', { version: 99 }], ['older data under the v3 key', { version: 2, event: {} }]])(
+describe('sanitizeBudget (version 4)', () => {
+  it.each([['a string', 'hello'], ['an array', []], ['null', null], ['an unknown version', { version: 99 }], ['older data under the v4 key', { version: 3, event: {} }]])(
     'rejects %s',
     (_label, value) => expect(sanitizeBudget(value)).toBeNull(),
   )
 
   it('drops unknown and removed fields (e.g. the old billing model)', () => {
-    const out = sanitizeBudget({ version: 3, event: { invitedGuests: 300, mealPrice: '350', reserveModel: 'prepaid', evil: 'x' }, familyGifts: { enabled: 'yes' } })
+    const out = sanitizeBudget({ version: 4, event: { invitedGuests: 300, mealPrice: '350', reserveModel: 'prepaid', evil: 'x' }, familyGifts: { enabled: 'yes' } })
     expect(out.event).toMatchObject({ invitedGuests: '', mealPrice: '350' })
     expect(out.event).not.toHaveProperty('reserveModel')
     expect(out.event).not.toHaveProperty('evil')
@@ -121,11 +127,66 @@ describe('sanitizeBudget (version 3)', () => {
   })
 
   it('validates the stored notice', () => {
-    const ok = sanitizeBudget({ version: 3, notices: { prepaidReserve: { meals: '10', previousCost: 2000, suggestedExpense: 2000 } } })
+    const ok = sanitizeBudget({ version: 4, notices: { prepaidReserve: { meals: '10', previousCost: 2000, suggestedExpense: 2000 } } })
     expect(ok.notices.prepaidReserve).toEqual({ meals: '10', previousCost: 2000, suggestedExpense: 2000 })
-    const bad = sanitizeBudget({ version: 3, notices: { prepaidReserve: { meals: 5, previousCost: -1, suggestedExpense: 1.5 } } })
+    const bad = sanitizeBudget({ version: 4, notices: { prepaidReserve: { meals: 5, previousCost: -1, suggestedExpense: 1.5 } } })
     expect(bad.notices.prepaidReserve).toEqual({ meals: '', previousCost: null, suggestedExpense: null })
-    expect(sanitizeBudget({ version: 3, notices: { prepaidReserve: 'x' } }).notices.prepaidReserve).toBeNull()
+    expect(sanitizeBudget({ version: 4, notices: { prepaidReserve: 'x' } }).notices.prepaidReserve).toBeNull()
+  })
+
+  it('keeps payments as strings and defaults missing or malformed ones to empty (= 0)', () => {
+    const out = sanitizeBudget({
+      version: 4,
+      expenses: [{ id: 'a', name: 'צלם', amount: '13,000', paid: '3,000' }, { id: 'b', name: 'די-ג׳יי', amount: '6,000' }, { id: 'c', name: 'x', amount: '1', paid: 500 }],
+      payments: { venuePaid: '20,000', extra: 'dropped' },
+    })
+    expect(out.expenses.map((e) => e.paid)).toEqual(['3,000', '', ''])
+    expect(out.payments).toEqual({ venuePaid: '20,000' })
+    expect(sanitizeBudget({ version: 4, payments: 'x' }).payments).toEqual({ venuePaid: '' })
+  })
+})
+
+describe('migration from version 3 (before payment tracking)', () => {
+  const V3 = {
+    version: 3,
+    event: { invitedGuests: '320', attendanceRate: '82', mealPrice: '365', minimumMeals: '260', averageGift: '520', reserveAvailable: '20', reserveGuests: '12', reserveMealPrice: '240', reserveGift: '' },
+    expenses: EXPENSES,
+    familyGifts: { enabled: true, items: [{ id: 'f', label: 'הורי הכלה', amount: '20,000' }] },
+    notices: { prepaidReserve: { meals: '10', previousCost: 2000, suggestedExpense: 2000 } },
+  }
+
+  it('keeps every stored value and starts all payments at 0', () => {
+    const out = migrateV3Budget(V3)
+    expect(out.event).toEqual(V3.event)
+    expect(out.expenses).toEqual(EXPENSES.map((e) => ({ ...e, paid: '' })))
+    expect(out.familyGifts).toEqual(V3.familyGifts)
+    expect(out.notices).toEqual(V3.notices)
+    expect(out.payments).toEqual({ venuePaid: '' })
+    expect(migrateV3Budget({ version: 4 })).toBeNull()
+  })
+
+  it('loads a v3 budget with an identical result, writes v4 and never touches the v3 key', () => {
+    store(V3_BUDGET_STORAGE_KEY, V3)
+    const before = localStorage.getItem(V3_BUDGET_STORAGE_KEY)
+    const state = loadBudget()
+    const result = resultOf(state)
+    expect(result.balance).toBe(resultOf(createInitialState({ ...V3, expenses: EXPENSES })).balance)
+    expect(result.payments).toMatchObject({ totalPaid: 0, remainingToPay: result.totalCost, overpaid: 0 })
+    saveBudget(budgetReducer(state, actions.venuePaidChanged('5,000')))
+    expect(localStorage.getItem(V3_BUDGET_STORAGE_KEY)).toBe(before)
+    expect(readJSON(BUDGET_STORAGE_KEY)).toMatchObject({ version: 4, payments: { venuePaid: '5,000' } })
+    expect(loadBudget().payments.venuePaid).toBe('5,000')
+  })
+
+  it('round-trips venue and expense payments', () => {
+    let s = createInitialState()
+    s = budgetReducer(s, actions.expenseUpdated('photographer', { amount: '13,000', paid: '3,000' }))
+    s = budgetReducer(s, actions.venuePaidChanged('20,000'))
+    saveBudget(s)
+    const loaded = loadBudget()
+    expect(loaded.expenses.find((e) => e.id === 'photographer')).toMatchObject({ amount: '13,000', paid: '3,000' })
+    expect(loaded.payments).toEqual({ venuePaid: '20,000' })
+    expect(loaded.lastValidValues).toEqual(s.lastValidValues)
   })
 })
 
@@ -203,12 +264,14 @@ describe('migration from version 1 (cost-only reserve meals)', () => {
     expect(r).toMatchObject({ totalCost: 127_000, totalIncome: 94_500, balance: -32_500, breakEvenGift: 605, breakEvenMealPrice: { status: 'ok', value: 250 } })
   })
 
-  it('prefers the newest data: v3 over v2 over v1', () => {
+  it('prefers the newest data: v4 over v3 over v2 over v1', () => {
     store(LEGACY_BUDGET_STORAGE_KEY, V1_PROFIT)
     store(PREVIOUS_BUDGET_STORAGE_KEY, v2({ averageGift: '999' }))
     expect(loadBudget().event.averageGift).toBe('999')
-    store(BUDGET_STORAGE_KEY, { version: 3, event: { averageGift: '111' } })
+    store(V3_BUDGET_STORAGE_KEY, { version: 3, event: { averageGift: '111' } })
     expect(loadBudget().event.averageGift).toBe('111')
+    store(BUDGET_STORAGE_KEY, { version: 4, event: { averageGift: '222' } })
+    expect(loadBudget().event.averageGift).toBe('222')
   })
 
   it('never modifies the version 1 key', () => {

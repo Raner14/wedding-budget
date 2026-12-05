@@ -61,14 +61,14 @@ describe('backups', () => {
     expect(parseBackup('not json')).toEqual({ error: BACKUP_MESSAGES.json })
     expect(parseBackup('[]')).toEqual({ error: BACKUP_MESSAGES.json })
     expect(parseBackup(JSON.stringify({ format: 'other', version: 1 }))).toEqual({ error: BACKUP_MESSAGES.json })
-    expect(parseBackup(JSON.stringify({ format: 'wedding-budget-backup', version: 2, budget }))).toEqual({ error: BACKUP_MESSAGES.newer })
+    expect(parseBackup(JSON.stringify({ format: 'wedding-budget-backup', version: 3, budget }))).toEqual({ error: BACKUP_MESSAGES.newer })
     expect(parseBackup(JSON.stringify({ format: 'wedding-budget-backup', version: 1, budget: { hacked: true } }))).toEqual({ error: BACKUP_MESSAGES.empty })
     expect(parseBackup('x'.repeat(1024 * 1024 + 1))).toEqual({ error: BACKUP_MESSAGES.size })
   })
   it('sanitizes imported data like stored data (and migrates older budget formats)', () => {
     const legacy = { version: 1, event: { invitedGuests: '100', reserveMeals: '0' }, expenses: [{ id: 'x', name: 'n'.repeat(500), amount: '5' }] }
     const parsed = parseBackup(JSON.stringify({ format: 'wedding-budget-backup', version: 1, budget: legacy, tasks: null }))
-    expect(parsed.budget.version).toBe(3)
+    expect(parsed.budget.version).toBe(4)
     expect(parsed.budget.expenses[0].name.length).toBeLessThanOrEqual(60)
   })
   it('summarizes tasks', () => {

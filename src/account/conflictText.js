@@ -11,7 +11,7 @@ const EVENT_LABELS = {
   reserveGift: 'מתנה מאורח רזרבה',
 }
 const LIST_LABELS = { expenses: 'הוצאה', 'familyGifts.items': 'מתנה מהמשפחה', tasks: 'משימה' }
-const FIELD_LABELS = { name: 'שם', label: 'ממי', amount: 'סכום', title: 'כותרת', done: 'סטטוס' }
+const FIELD_LABELS = { name: 'שם', label: 'ממי', amount: 'סכום', paid: 'שולם עד כה', title: 'כותרת', done: 'סטטוס' }
 
 function valueText(field, value) {
   if (value === undefined || value === null) return '—'
@@ -38,6 +38,7 @@ export function describeConflict(conflict) {
     return { title, local: valueText(conflict.field, conflict.local), remote: valueText(conflict.field, conflict.remote) }
   }
   const [, field] = conflict.field.split('.')
-  const title = conflict.field === 'familyGifts.enabled' ? 'מתנות מהמשפחה' : conflict.field === 'notices.prepaidReserve' ? 'הודעת מנות רזרבה' : EVENT_LABELS[field] ?? field
+  const title = conflict.field === 'familyGifts.enabled' ? 'מתנות מהמשפחה' : conflict.field === 'notices.prepaidReserve' ? 'הודעת מנות רזרבה'
+      : conflict.field === 'payments.venuePaid' ? 'שולם לאולם עד כה' : EVENT_LABELS[field] ?? field
   return { title, local: valueText(conflict.field, conflict.local), remote: valueText(conflict.field, conflict.remote) }
 }

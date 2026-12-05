@@ -4,7 +4,7 @@
  * migration also protects data coming from the cloud, from backups or from another device.
  */
 import { createInitialState, STATE_VERSION, toPersisted } from '../lib/budgetState.js'
-import { migrateLegacyBudget, migratePreviousBudget, sanitizeBudget } from '../lib/budgetStorage.js'
+import { migrateLegacyBudget, migratePreviousBudget, migrateV3Budget, sanitizeBudget } from '../lib/budgetStorage.js'
 import { createInitialTaskState, TASK_STATE_VERSION, toPersistedTasks } from '../lib/taskState.js'
 import { sanitizeTasks } from '../lib/taskStorage.js'
 import { sameData } from './stableJson.js'
@@ -14,7 +14,7 @@ export const SCHEMA_VERSION = { budget: STATE_VERSION, tasks: TASK_STATE_VERSION
 
 /** Untrusted data → a clean current-format budget document, or null. Older formats are migrated. */
 export function normalizeBudgetDoc(data) {
-  const clean = sanitizeBudget(data) ?? migratePreviousBudget(data) ?? migrateLegacyBudget(data)
+  const clean = sanitizeBudget(data) ?? migrateV3Budget(data) ?? migratePreviousBudget(data) ?? migrateLegacyBudget(data)
   return clean ? toPersisted(createInitialState(clean)) : null
 }
 

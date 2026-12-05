@@ -107,7 +107,7 @@ describe('Event details form', () => {
     renderApp()
     await user.type(screen.getByLabelText(LABELS.invited), '300')
     await user.type(screen.getByLabelText(LABELS.gift), '450')
-    expect(stored()).toMatchObject({ version: 3, event: { invitedGuests: '300', averageGift: '450' } })
+    expect(stored()).toMatchObject({ version: 4, event: { invitedGuests: '300', averageGift: '450' } })
   })
 
   it('restores the saved form after a reload', async () => {

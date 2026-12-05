@@ -12,6 +12,7 @@ import {
   createSuggestedFamilyGifts,
   toPersisted,
 } from './budgetState.js'
+import { calculateBudget } from './budget.js'
 
 const fill = (state, fields) =>
   Object.entries(fields).reduce((s, [k, v]) => budgetReducer(s, actions.fieldChanged(k, v)), state)
@@ -93,10 +94,10 @@ describe('budgetReducer — expenses', () => {
     expect(s.expenses).toHaveLength(MAX_EXPENSES)
   })
 
-  it('updates only name/amount of the targeted expense', () => {
-    const s = budgetReducer(createInitialState(), actions.expenseUpdated('photographer', { name: 'צלם מגנטים', amount: '4,000', id: 'evil' }))
+  it('updates only name/amount/paid of the targeted expense', () => {
+    const s = budgetReducer(createInitialState(), actions.expenseUpdated('photographer', { name: 'צלם מגנטים', amount: '4,000', paid: '1,000', id: 'evil' }))
     const photographer = s.expenses.find((e) => e.id === 'photographer')
-    expect(photographer).toEqual({ id: 'photographer', name: 'צלם מגנטים', amount: '4,000' })
+    expect(photographer).toEqual({ id: 'photographer', name: 'צלם מגנטים', amount: '4,000', paid: '1,000' })
     expect(s.expenses.find((e) => e.id === 'dj').name).toBe('די-ג׳יי')
   })
 
@@ -141,8 +142,44 @@ describe('helpers', () => {
 
   it('toPersisted stores only versioned raw input, never derived values', () => {
     const s = fill(createInitialState(), { invitedGuests: '100' })
-    expect(toPersisted(s)).toEqual({ version: 3, event: s.event, expenses: s.expenses, familyGifts: s.familyGifts, notices: s.notices })
+    expect(toPersisted(s)).toEqual({ version: 4, event: s.event, expenses: s.expenses, familyGifts: s.familyGifts, notices: s.notices, payments: s.payments })
     expect(toPersisted(s)).not.toHaveProperty('lastValidValues')
+  })
+})
+
+describe('budgetReducer — payments', () => {
+  it('starts with nothing paid, and gives expenses saved without payments an empty paid field', () => {
+    const s = createInitialState()
+    expect(s.payments).toEqual({ venuePaid: '' })
+    expect(s.expenses.every((e) => e.paid === '')).toBe(true)
+    const old = createInitialState({ event: s.event, expenses: [{ id: 'x', name: 'צלם', amount: '13,000' }] })
+    expect(old.expenses[0]).toEqual({ id: 'x', name: 'צלם', amount: '13,000', paid: '' })
+    expect(old.payments).toEqual({ venuePaid: '' })
+  })
+
+  it('records the venue payment as typed and ignores non-strings', () => {
+    const s = budgetReducer(createInitialState(), actions.venuePaidChanged('20,000'))
+    expect(s.payments.venuePaid).toBe('20,000')
+    expect(budgetReducer(s, actions.venuePaidChanged(5))).toBe(s)
+  })
+
+  it('recording a payment never changes the costs or the projected balance', () => {
+    let s = fill(createInitialState(), { invitedGuests: '300', mealPrice: '350', minimumMeals: '250', averageGift: '505' })
+    s = budgetReducer(s, actions.expenseUpdated('photographer', { amount: '13,000' }))
+    const before = s.lastValidValues
+    s = budgetReducer(s, actions.expenseUpdated('photographer', { paid: '3,000' }))
+    s = budgetReducer(s, actions.venuePaidChanged('20,000'))
+    const after = s.lastValidValues
+    const { payments: p1, ...costs1 } = calculateBudget(before)
+    const { payments: p2, ...costs2 } = calculateBudget(after)
+    expect(costs2).toEqual(costs1)
+    expect(p1.totalPaid).toBe(0)
+    expect(p2.totalPaid).toBe(23_000)
+  })
+
+  it('"start over" clears payments', () => {
+    const s = budgetReducer(budgetReducer(createInitialState(), actions.venuePaidChanged('1')), actions.reset())
+    expect(s.payments.venuePaid).toBe('')
   })
 })
 

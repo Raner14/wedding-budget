@@ -8,7 +8,7 @@
  * on the other, is reported as a conflict. Until the user decides (`choices`), a conflict keeps
  * this device's value in `doc` — but callers must not save while `conflicts` is non-empty.
  *
- * Conflict ids are stable strings, e.g. "event.mealPrice", "expenses:<id>.amount",
+ * Conflict ids are stable strings, e.g. "event.mealPrice", "payments.venuePaid", "expenses:<id>.paid",
  * "expenses:<id>" (deleted vs edited), so choices can be applied by re-running the merge.
  */
 import { sameData } from './stableJson.js'
@@ -20,9 +20,10 @@ const SCHEMAS = {
       ...Object.keys(doc?.event ?? {}).map((f) => ['event', f]),
       ['familyGifts', 'enabled'],
       ['notices', 'prepaidReserve'],
+      ['payments', 'venuePaid'],
     ],
     lists: [
-      { name: 'expenses', get: (d) => d?.expenses, fields: ['name', 'amount'] },
+      { name: 'expenses', get: (d) => d?.expenses, fields: ['name', 'amount', 'paid'] },
       { name: 'familyGifts.items', get: (d) => d?.familyGifts?.items, fields: ['label', 'amount'] },
     ],
   },

@@ -12,7 +12,12 @@ import { taskProgress } from '../lib/taskState.js'
 import { normalizeBudgetDoc, normalizeTasksDoc } from './docs.js'
 
 export const BACKUP_FORMAT = 'wedding-budget-backup'
-export const BACKUP_VERSION = 1
+/**
+ * Version 2 carries version-4 budgets (payment tracking). Version-1 files still import (their
+ * payments start at 0); a version-1 site refuses version-2 files as "newer" instead of
+ * restoring them without the payments.
+ */
+export const BACKUP_VERSION = 2
 export const MAX_BACKUP_BYTES = 1024 * 1024
 
 export const BACKUP_MESSAGES = {
@@ -65,7 +70,7 @@ export async function readBackupFile(file) {
   }
 }
 
-/** Short, human summaries for previews ("300 מוזמנים · 5 הוצאות · רווח צפוי ₪9,525"). */
+/** Short, human summaries for previews ("300 מוזמנים · 5 הוצאות · מאזן +9,525 ₪ · שולם 20,000 ₪"). */
 export function summarizeBudget(doc) {
   if (!doc) return null
   const parsed = parseBudget(createInitialState(doc))
@@ -74,8 +79,9 @@ export function summarizeBudget(doc) {
   if (doc.event.invitedGuests.trim() !== '') parts.push(`${doc.event.invitedGuests} מוזמנים`)
   parts.push(`${formatNumber(filled)} הוצאות עם סכום`)
   if (parsed.errorCount === 0 && !parsed.isEmpty) {
-    const { balance } = calculateBudget(parsed.values)
+    const { balance, payments } = calculateBudget(parsed.values)
     parts.push(balance >= 0 ? `מאזן +${formatNumber(balance)} ₪` : `מאזן −${formatNumber(-balance)} ₪`)
+    if (payments.totalPaid > 0) parts.push(`שולם ${formatNumber(payments.totalPaid)} ₪`)
   }
   return parts.join(' · ')
 }

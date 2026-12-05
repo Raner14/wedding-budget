@@ -7,9 +7,12 @@ import { parseBudget, EVENT_FIELDS } from './validation.js'
 
 /**
  * Version 2 added reserve guests and family gifts; version 3 removed the reserve
- * billing models (only reserve guests who come are paid for).
+ * billing models (only reserve guests who come are paid for); version 4 added payment
+ * tracking (`payments.venuePaid` and each expense's `paid`). Each version bump makes older
+ * site versions treat the document as "newer" and leave it untouched, instead of silently
+ * dropping fields they do not know.
  */
-export const STATE_VERSION = 3
+export const STATE_VERSION = 4
 export const MAX_EXPENSES = 50
 export const MAX_FAMILY_GIFTS = 30
 /** Illustrative starting attendance rate — not a statistically validated figure. */
@@ -31,10 +34,15 @@ export function createDefaultEvent() {
 
 export function createDefaultExpenses() {
   return [
-    { id: 'dj', name: 'די-ג׳יי', amount: '' },
-    { id: 'photographer', name: 'צלם', amount: '' },
-    { id: 'dress', name: 'שמלת כלה', amount: '' },
+    { id: 'dj', name: 'די-ג׳יי', amount: '', paid: '' },
+    { id: 'photographer', name: 'צלם', amount: '', paid: '' },
+    { id: 'dress', name: 'שמלת כלה', amount: '', paid: '' },
   ]
+}
+
+/** Amounts already paid that do not belong to an expense row (raw strings; '' = 0). */
+export function createDefaultPayments() {
+  return { venuePaid: '' }
 }
 
 export function createDefaultFamilyGifts() {
@@ -58,7 +66,7 @@ const newId = (prefix) =>
 
 /** Creates a new, empty expense with a unique ID. */
 export function createExpense() {
-  return { id: newId('e'), name: '', amount: '' }
+  return { id: newId('e'), name: '', amount: '', paid: '' }
 }
 
 /** Creates a new family gift row with a unique ID. */
@@ -81,22 +89,27 @@ function withLastValid(state) {
   return { ...state, lastValidValues: parsed.isEmpty ? null : parsed.values }
 }
 
+/** Expenses saved before payment tracking have no `paid`: it means nothing paid yet (''). */
+const withPaid = (expenses) => expenses.map((e) => (typeof e.paid === 'string' ? e : { ...e, paid: '' }))
+
 /**
  * Builds a full reducer state from persisted data.
- * @param {{ event: object, expenses: object[], familyGifts?: object, notices?: object }} [data]
+ * @param {{ event: object, expenses: object[], familyGifts?: object, notices?: object, payments?: object }} [data]
  */
 export function createInitialState(data) {
   return withLastValid({
     event: data?.event ?? createDefaultEvent(),
-    expenses: data?.expenses ?? createDefaultExpenses(),
+    expenses: withPaid(data?.expenses ?? createDefaultExpenses()),
     familyGifts: data?.familyGifts ?? createDefaultFamilyGifts(),
     notices: data?.notices ?? createDefaultNotices(),
+    payments: { ...createDefaultPayments(), ...data?.payments },
     lastValidValues: null,
   })
 }
 
 export const actions = {
   fieldChanged: (field, value) => ({ type: 'fieldChanged', field, value }),
+  venuePaidChanged: (value) => ({ type: 'venuePaidChanged', value }),
   expenseAdded: (expense) => ({ type: 'expenseAdded', expense }),
   expenseUpdated: (id, patch) => ({ type: 'expenseUpdated', id, patch }),
   expenseRemoved: (id) => ({ type: 'expenseRemoved', id }),
@@ -127,6 +140,10 @@ function applyAction(state, action) {
       if (!EVENT_FIELDS.includes(action.field)) return state
       return { ...state, event: { ...state.event, [action.field]: action.value } }
 
+    case 'venuePaidChanged':
+      if (typeof action.value !== 'string') return state
+      return { ...state, payments: { ...state.payments, venuePaid: action.value } }
+
     case 'expenseAdded':
       if (state.expenses.length >= MAX_EXPENSES) return state
       return { ...state, expenses: [...state.expenses, action.expense] }
@@ -134,7 +151,7 @@ function applyAction(state, action) {
     case 'expenseUpdated':
       return {
         ...state,
-        expenses: state.expenses.map((e) => (e.id === action.id ? { ...e, ...pickStrings(action.patch, ['name', 'amount']) } : e)),
+        expenses: state.expenses.map((e) => (e.id === action.id ? { ...e, ...pickStrings(action.patch, ['name', 'amount', 'paid']) } : e)),
       }
 
     case 'expenseRemoved':
@@ -204,5 +221,6 @@ export function toPersisted(state) {
     expenses: state.expenses,
     familyGifts: state.familyGifts,
     notices: state.notices,
+    payments: state.payments,
   }
 }

@@ -9,10 +9,12 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from './test/renderApp.jsx'
 import { createFakeRuntime } from './test/fakeRuntime.js'
 import { normalize, seedBudget, seedBudgetV2 } from './test/helpers.js'
-import { BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY } from './lib/budgetStorage.js'
+import { BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, V3_BUDGET_STORAGE_KEY } from './lib/budgetStorage.js'
+import { normalizeBudgetDoc } from './data/docs.js'
 import { TASKS_STORAGE_KEY } from './lib/taskStorage.js'
 
-// A realistic production budget in the current format, with reserves and family gifts.
+// A realistic production budget as the live site saved it before payment tracking (version 3),
+// with reserves and family gifts.
 const REAL_BUDGET = {
   version: 3,
   event: {
@@ -28,12 +30,25 @@ const REAL_BUDGET = {
   notices: { prepaidReserve: null },
 }
 const REAL_TASKS = { version: 1, tasks: [{ id: 't-1', title: 'לסגור אולם', done: true }, { id: 't-2', title: 'טעימות', done: false }] }
+/** The same budget in the current format: every value identical, nothing paid yet. */
+const MIGRATED_BUDGET = {
+  ...REAL_BUDGET,
+  version: 4,
+  expenses: REAL_BUDGET.expenses.map((e) => ({ ...e, paid: '' })),
+  payments: { venuePaid: '' },
+}
 
 function seedRealUser() {
-  localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(REAL_BUDGET))
+  localStorage.setItem(V3_BUDGET_STORAGE_KEY, JSON.stringify(REAL_BUDGET))
   localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(REAL_TASKS))
 }
-const snapshotGuestKeys = () => [BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, TASKS_STORAGE_KEY].map((k) => localStorage.getItem(k))
+/** The guest budget as the site reads it: the v4 copy once written, otherwise the migrated v3 data. */
+const guestBudget = () => normalizeBudgetDoc(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY) ?? localStorage.getItem(V3_BUDGET_STORAGE_KEY)))
+/** Older keys must stay byte-for-byte identical; the current budget must stay the same data. */
+const snapshotGuestKeys = () => [
+  ...[V3_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, TASKS_STORAGE_KEY].map((k) => localStorage.getItem(k)),
+  guestBudget(),
+]
 
 // Balance computed by hand for REAL_BUDGET:
 // base 320×82% = 262.4 → 262; meals max(262, 260) = 262 × 365 = 95,630; reserve guests 12, none in spare
@@ -50,8 +65,13 @@ describe('existing guest data — release gate', () => {
       expect(screen.getByLabelText('כמה אורחים מזמינים?').value).toBe('320')
       expect(screen.getByLabelText('מחיר למנה (₪)').value).toBe('365')
       expect(normalize(screen.getByTestId('balance').textContent)).toContain(EXPECTED_BALANCE)
-      expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))).toEqual(REAL_BUDGET)
+      expect(JSON.parse(localStorage.getItem(V3_BUDGET_STORAGE_KEY))).toEqual(REAL_BUDGET)
+      expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))).toEqual(MIGRATED_BUDGET)
       expect(JSON.parse(localStorage.getItem(TASKS_STORAGE_KEY))).toEqual(REAL_TASKS)
+      // Payment tracking starts at 0: nothing paid, the whole cost still to pay.
+      const summary = within(screen.getByRole('region', { name: 'מצב התשלומים' }))
+      expect(normalize(summary.getByTestId('payments-paid').textContent)).toContain('0')
+      expect(normalize(summary.getByTestId('payments-remaining').textContent)).toContain('126,810')
       if (runtime) expect(runtime.cloud.calls.save + runtime.cloud.calls.fetch).toBe(0) // guests never call the backend
     })
   }
@@ -127,7 +147,7 @@ describe('existing guest data — release gate', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderApp('/')
     await user.click(screen.getByRole('button', { name: 'התחל מחדש' }))
-    expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))).toEqual(REAL_BUDGET)
+    expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))).toEqual(MIGRATED_BUDGET)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'התחל מחדש' }))
     expect(JSON.parse(localStorage.getItem('wedding-budget:restore-point')).budget.event.invitedGuests).toBe('320')

@@ -1,4 +1,4 @@
-import { BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY } from '../lib/budgetStorage.js'
+import { BUDGET_STORAGE_KEY, LEGACY_BUDGET_STORAGE_KEY, PREVIOUS_BUDGET_STORAGE_KEY, V3_BUDGET_STORAGE_KEY } from '../lib/budgetStorage.js'
 
 // Built from char codes so the source stays ASCII-only (no invisible characters).
 const BIDI_MARKS = new RegExp(`[${String.fromCharCode(0x200e, 0x200f, 0x061c)}]`, 'g')
@@ -56,10 +56,20 @@ export function seedBudgetV2({ event = {}, expenses = [], familyGifts = { enable
   )
 }
 
-/** Writes a budget in the current (version 3) format. */
-export function seedBudgetCurrent({ event = {}, expenses = [], familyGifts = { enabled: false, items: [] }, notices = { prepaidReserve: null } } = {}) {
+/** Writes a budget exactly as the version 3 site saved it (before payment tracking). */
+export function seedBudgetV3({ event = {}, expenses = [], familyGifts = { enabled: false, items: [] }, notices = { prepaidReserve: null } } = {}) {
+  localStorage.setItem(
+    V3_BUDGET_STORAGE_KEY,
+    JSON.stringify({ version: 3, event: { ...EVENT_DEFAULTS_CURRENT, ...event }, expenses, familyGifts, notices }),
+  )
+}
+
+/** Writes a budget in the current (version 4) format. Expenses without `paid` get ''. */
+export function seedBudgetCurrent({ event = {}, expenses = [], familyGifts = { enabled: false, items: [] }, notices = { prepaidReserve: null }, payments = { venuePaid: '' } } = {}) {
   localStorage.setItem(
     BUDGET_STORAGE_KEY,
-    JSON.stringify({ version: 3, event: { ...EVENT_DEFAULTS_CURRENT, ...event }, expenses, familyGifts, notices }),
+    JSON.stringify({
+      version: 4, event: { ...EVENT_DEFAULTS_CURRENT, ...event }, expenses: expenses.map((e) => ({ ...e, paid: e.paid ?? '' })), familyGifts, notices, payments,
+    }),
   )
 }
