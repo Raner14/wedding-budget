@@ -96,8 +96,7 @@ The repository is public, so nothing relies on hidden code. Only the project URL
 clients cannot insert or delete rows, can update only specific columns of their own wedding, and
 cannot forge revisions. Never put a secret key (`sb_secret_…`, `service_role`, DB password) in a
 `VITE_*` variable, Vercel or the repository — `npm run check:secrets` checks the bundle and tracked files.
-The CSP in `vercel.json` allows `https://*.supabase.co` for API calls and photos (tighten to the exact
-project URL once it exists).
+The CSP in `vercel.json` allows only the production Supabase project (API calls and signed photo URLs).
 
 ## Calculation model (summary)
 
