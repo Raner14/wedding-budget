@@ -5,6 +5,8 @@ import {
   calculateAttendingGuests,
   calculateBreakEvenMealPrice,
   calculateBudget,
+  calculatePayments,
+  paymentStatus,
 } from './budget.js'
 
 /** Builds valid BudgetValues with all optional features off. */
@@ -255,6 +257,103 @@ describe('calculateBreakEvenMealPrice', () => {
   })
 })
 
+describe('payments (deposits) — cash already paid toward costs already counted', () => {
+  const paidExpenses = (...rows) => rows.map(([amount, paid], i) => ({ id: `e${i}`, name: `expense ${i}`, amount, ...(paid === undefined ? {} : { paid }) }))
+  /** Everything calculateBudget returns except the payment summary. */
+  const costsAndIncome = (v) => {
+    const result = calculateBudget(v)
+    delete result.payments
+    return result
+  }
+
+  it('missing payments are 0: nothing paid, everything remaining', () => {
+    const r = calculateBudget(PROFIT_SAMPLE)
+    expect(r.payments).toMatchObject({ totalPaid: 0, remainingToPay: 119_250, overpaid: 0, overpaidItems: [], paidShare: 0 })
+    expect(r.payments.venue).toMatchObject({ cost: 89_250, paid: 0, remaining: 89_250, overpaid: 0 })
+  })
+
+  it('the photographer example: 13,000 cost, 3,000 paid → 10,000 remaining; then 5,000 paid', () => {
+    expect(paymentStatus(13_000, 3_000)).toEqual({ cost: 13_000, paid: 3_000, remaining: 10_000, overpaid: 0 })
+    expect(paymentStatus(13_000, 5_000).remaining).toBe(8_000)
+    expect(paymentStatus(13_000, 13_000)).toEqual({ cost: 13_000, paid: 13_000, remaining: 0, overpaid: 0 })
+  })
+
+  it('sums venue and expense payments; remaining = total cost − total paid', () => {
+    const v = { ...PROFIT_SAMPLE, venuePaid: 20_000, expenses: paidExpenses([6000, 2000], [9000, 9000], [8000, 0], [7000]) }
+    const r = calculateBudget(v)
+    expect(r.totalCost).toBe(119_250)
+    expect(r.payments.totalPaid).toBe(31_000)
+    expect(r.payments.remainingToPay).toBe(119_250 - 31_000)
+    expect(r.payments.overpaid).toBe(0)
+    expect(r.payments.paidShare).toBeCloseTo(31_000 / 119_250, 12)
+  })
+
+  it('150,000 wedding with 20,000 paid → 130,000 remaining, and the projected balance is unchanged', () => {
+    const base = makeValues({ invitedGuests: 300, attendanceRate: 100, mealPrice: 400, averageGift: 450, expenses: paidExpenses([30_000]) })
+    expect(calculateBudget(base).totalCost).toBe(150_000)
+    const paid = { ...base, venuePaid: 15_000, expenses: paidExpenses([30_000, 5_000]) }
+    const r = calculateBudget(paid)
+    expect(r.payments).toMatchObject({ totalPaid: 20_000, remainingToPay: 130_000, overpaid: 0 })
+    expect(r.balance).toBe(calculateBudget(base).balance)
+  })
+
+  it('payments never change costs, income, balance, break-even, reserve or minimum-meal results', () => {
+    const v = makeValues({
+      invitedGuests: 320, attendanceRate: 82, mealPrice: 365, minimumMeals: 260, averageGift: 520,
+      reserveAvailable: 20, reserveGuests: 12, reserveMealPrice: 240,
+      familyGiftsEnabled: true, familyGifts: family(20_000), expenses: paidExpenses([7_500], [11_000], [9_800]),
+    })
+    const withPayments = { ...v, venuePaid: 40_000, expenses: paidExpenses([7_500, 7_500], [11_000, 3_000], [9_800, 20_000]) }
+    expect(costsAndIncome(withPayments)).toEqual(costsAndIncome(v))
+    // Even an absurd overpayment leaves every projection alone.
+    expect(costsAndIncome({ ...v, venuePaid: 9_000_000 })).toEqual(costsAndIncome(v))
+  })
+
+  it('the venue payment is separate from a venue-like expense: each obligation is counted once', () => {
+    const v = makeValues({ invitedGuests: 100, attendanceRate: 100, mealPrice: 300, venuePaid: 10_000, expenses: [{ id: 'hall', name: 'אולם — דמי הזמנה', amount: 5_000, paid: 5_000 }] })
+    const r = calculateBudget(v)
+    expect(r.totalCost).toBe(35_000)
+    expect(r.payments).toMatchObject({ totalPaid: 15_000, remainingToPay: 20_000, overpaid: 0 })
+  })
+
+  it('zero-cost expense with no payment is neither remaining nor overpaid', () => {
+    const r = calculateBudget(makeValues({ expenses: paidExpenses([0, 0], [0]) }))
+    expect(r.payments).toMatchObject({ totalPaid: 0, remainingToPay: 0, overpaid: 0, paidShare: null })
+  })
+
+  it('a payment above its cost is kept as recorded and reported as an overpayment of that item only', () => {
+    const v = makeValues({ invitedGuests: 100, attendanceRate: 100, mealPrice: 1_000, venuePaid: 0, expenses: paidExpenses([13_000, 15_000], [6_000, 1_000]) })
+    const r = calculateBudget(v)
+    expect(r.payments.totalPaid).toBe(16_000)
+    // The photographer's extra 2,000 is not credited against the venue or the DJ.
+    expect(r.payments.remainingToPay).toBe(100_000 + 5_000)
+    expect(r.payments.overpaid).toBe(2_000)
+    expect(r.payments.overpaidItems).toEqual([{ id: 'e0', name: 'expense 0', cost: 13_000, paid: 15_000, remaining: 0, overpaid: 2_000 }])
+    expect(r.payments.remainingToPay - r.payments.overpaid).toBe(r.totalCost - r.payments.totalPaid)
+  })
+
+  it('historical venue overpayment after the calculated cost drops: 20,000 kept, 5,000 overpaid, 0 remaining', () => {
+    const before = makeValues({ invitedGuests: 400, attendanceRate: 100, mealPrice: 350, venuePaid: 20_000 })
+    expect(calculateBudget(before).venueCost).toBe(140_000)
+    expect(calculateBudget(before).payments.venue).toMatchObject({ remaining: 120_000, overpaid: 0 })
+    const after = { ...before, invitedGuests: 50, mealPrice: 300 }
+    const r = calculateBudget(after)
+    expect(r.venueCost).toBe(15_000)
+    expect(r.payments.venue).toEqual({ id: 'venue', name: null, cost: 15_000, paid: 20_000, remaining: 0, overpaid: 5_000 })
+    expect(r.payments).toMatchObject({ totalPaid: 20_000, remainingToPay: 0, overpaid: 5_000, paidShare: 1 })
+  })
+
+  it('calculatePayments uses the given venue cost and tolerates values without payment fields', () => {
+    const p = calculatePayments({ expenses: [{ id: 'a', name: 'a', amount: 100 }] }, 1_000)
+    expect(p).toMatchObject({ totalPaid: 0, remainingToPay: 1_100, overpaid: 0 })
+  })
+
+  it('scenarios keep payments as entered', () => {
+    const v = { ...PROFIT_SAMPLE, venuePaid: 20_000 }
+    expect(applyScenario(v, { mealPrice: 400, attendanceRate: 90, averageGift: 500 }).venuePaid).toBe(20_000)
+  })
+})
+
 describe('properties over many deterministic random budgets (R6, R7, no double counting)', () => {
   function mulberry32(seed) {
     return () => {
@@ -295,6 +394,24 @@ describe('properties over many deterministic random budgets (R6, R7, no double c
       expect(r.balance - calculateBudget({ ...v, reserveGuests: 0 }).balance).toBe(r.reserveNetImpact)
       expect(r.venueCost).toBe(r.mainMeals * v.mealPrice + r.reserveMealsBilled * (v.reserveMealPrice ?? v.mealPrice))
       expect(r.totalIncome).toBe(r.guestGiftIncome + r.familyGiftIncome)
+    }
+  })
+
+  it('random payments: projections unchanged, no double counting, remaining − overpaid = cost − paid', () => {
+    for (const v of cases) {
+      const paid = {
+        ...v,
+        venuePaid: int(150_000),
+        expenses: v.expenses.map((e) => ({ ...e, paid: int(25_000) })),
+      }
+      const { payments: p, ...withPayments } = calculateBudget(paid)
+      const { payments: none, ...without } = calculateBudget(v)
+      expect(withPayments).toEqual(without)
+      expect(none.totalPaid).toBe(0)
+      expect(p.totalPaid).toBe(paid.venuePaid + paid.expenses.reduce((s, e) => s + e.paid, 0))
+      expect(p.remainingToPay - p.overpaid).toBe(withPayments.totalCost - p.totalPaid)
+      expect(p.remainingToPay).toBeGreaterThanOrEqual(0)
+      expect(p.overpaid).toBe(p.overpaidItems.reduce((s, i) => s + i.overpaid, 0))
     }
   })
 

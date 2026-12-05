@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { formatWholeInput, MESSAGES, parseBudget, parseWhole } from './validation.js'
+import { formatWholeInput, MESSAGES, parseBudget, parseWhole, checkNewPayment, parsePaid } from './validation.js'
 
 function makeState(event = {}, expenses = [], familyGifts = { enabled: false, items: [] }) {
   return {
@@ -60,8 +60,8 @@ describe('parseBudget — event fields', () => {
     expect(p.values).toEqual({
       invitedGuests: 300, attendanceRate: 85, mealPrice: 350, minimumMeals: 250, averageGift: 505,
       reserveAvailable: 0, reserveGuests: 0, reserveMealPrice: null, reserveGift: null,
-      familyGiftsEnabled: false, familyGifts: [],
-      expenses: [{ id: 'a', name: 'צלם', amount: 9_000 }],
+      familyGiftsEnabled: false, familyGifts: [], venuePaid: 0,
+      expenses: [{ id: 'a', name: 'צלם', amount: 9_000, paid: 0 }],
     })
     expect(p.isEmpty).toBe(false)
   })
@@ -258,5 +258,70 @@ describe('parseBudget — isEmpty', () => {
 
   it('is never empty while there are errors', () => {
     expect(parseBudget(makeState({ mealPrice: 'x' })).isEmpty).toBe(false)
+  })
+})
+
+describe('payments — validation', () => {
+  const withPayments = (expenses, venuePaid = '', event = {}) => ({ ...makeState(event, expenses), payments: { venuePaid } })
+
+  it('parsePaid: empty or missing is 0, exact amounts and separators are accepted', () => {
+    expect(parsePaid('')).toEqual({ value: 0 })
+    expect(parsePaid(undefined)).toEqual({ value: 0 })
+    expect(parsePaid('0')).toEqual({ value: 0 })
+    expect(parsePaid('3,000')).toEqual({ value: 3_000 })
+  })
+
+  it('parsePaid: friendly Hebrew errors for negative, fractional and too large amounts', () => {
+    expect(parsePaid('-500')).toEqual({ error: MESSAGES.paidNegative })
+    expect(parsePaid(' −500')).toEqual({ error: MESSAGES.paidNegative })
+    expect(MESSAGES.paidNegative).toBe('הסכום ששולם לא יכול להיות שלילי')
+    expect(parsePaid('300.5')).toEqual({ error: MESSAGES.notWhole })
+    expect(parsePaid('10,000,001')).toEqual({ error: MESSAGES.maxMoney })
+  })
+
+  it('checkNewPayment caps NEW entries at the current cost', () => {
+    expect(checkNewPayment('13,000', 13_000, 'expense')).toBeNull()
+    expect(checkNewPayment('0', 0, 'expense')).toBeNull()
+    expect(checkNewPayment('', 0, 'venue')).toBeNull()
+    expect(checkNewPayment('13,001', 13_000, 'expense')).toBe('הסכום ששולם לא יכול לעבור את עלות ההוצאה (13,000 ₪)')
+    expect(checkNewPayment('1', 0, 'expense')).toBe('קודם צריך להזין את עלות ההוצאה')
+    expect(checkNewPayment('150,000', 140_000, 'venue')).toBe('הסכום ששולם לא יכול לעבור את עלות האולם (140,000 ₪)')
+    expect(checkNewPayment('1', 0, 'venue')).toBe('קודם צריך למלא את פרטי האירוע כדי לחשב את עלות האולם')
+    // Unknown cost (other fields invalid) or a format error: left to parseBudget.
+    expect(checkNewPayment('5,000', null, 'venue')).toBeNull()
+    expect(checkNewPayment('12א', 100, 'expense')).toBeNull()
+  })
+
+  it('parseBudget: no payment fields at all (older data) means nothing paid', () => {
+    const p = parseBudget(makeState({ invitedGuests: '10', attendanceRate: '100', mealPrice: '100' }, [{ id: 'a', name: 'צלם', amount: '9,000' }]))
+    expect(p.errorCount).toBe(0)
+    expect(p.values.venuePaid).toBe(0)
+    expect(p.values.expenses[0].paid).toBe(0)
+    expect(p.rowPayments.expenses.a).toEqual({ cost: 9_000, paid: 0, remaining: 9_000, overpaid: 0 })
+    expect(p.rowPayments.venue).toEqual({ cost: 1_000, paid: 0, remaining: 1_000, overpaid: 0 })
+  })
+
+  it('parseBudget: a stored payment above a LOWERED cost is not an error (shown as overpayment)', () => {
+    const p = parseBudget(withPayments([{ id: 'a', name: 'צלם', amount: '10,000', paid: '13,000' }], '20,000', { invitedGuests: '50', attendanceRate: '100', mealPrice: '300' }))
+    expect(p.errorCount).toBe(0)
+    expect(p.rowPayments.expenses.a.overpaid).toBe(3_000)
+    expect(p.rowPayments.venue).toEqual({ cost: 15_000, paid: 20_000, remaining: 0, overpaid: 5_000 })
+  })
+
+  it('parseBudget: invalid payments are field errors, and never hide the venue cost', () => {
+    const p = parseBudget(withPayments([{ id: 'a', name: 'צלם', amount: '9,000', paid: '-1' }], '5O0', { invitedGuests: '10', attendanceRate: '100', mealPrice: '100' }))
+    expect(p.errorCount).toBe(2)
+    expect(p.errors.expenses.a).toEqual({ paid: MESSAGES.paidNegative })
+    expect(p.errors.payments).toEqual({ venuePaid: MESSAGES.notWhole })
+    expect(p.venueCost).toBe(1_000)
+    expect(p.expensesTotal).toBe(9_000)
+    // Costs stay available (for the entry cap); invalid payments count as 0 until fixed.
+    expect(p.rowPayments.venue).toEqual({ cost: 1_000, paid: 0, remaining: 1_000, overpaid: 0 })
+    expect(p.rowPayments.expenses.a).toEqual({ cost: 9_000, paid: 0, remaining: 9_000, overpaid: 0 })
+  })
+
+  it('parseBudget: a budget with only a payment entered is not empty', () => {
+    expect(parseBudget(withPayments([], '1,000')).isEmpty).toBe(false)
+    expect(parseBudget(withPayments([], '')).isEmpty).toBe(true)
   })
 })

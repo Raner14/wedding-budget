@@ -5,7 +5,7 @@
  * The state keeps strings so we can tell "empty" from 0 and show an error on
  * input like "12א" without losing what the user typed.
  */
-import { calculateBudget } from './budget.js'
+import { calculateBudget, paymentStatus } from './budget.js'
 import { formatNumber } from './format.js'
 
 export const MAX_COUNT = 5_000
@@ -24,6 +24,11 @@ export const MESSAGES = {
   familyLabelTooLong: `התיאור יכול להכיל עד ${MAX_FAMILY_LABEL_LENGTH} תווים`,
   expenseNameRequired: 'יש להזין שם להוצאה',
   expenseNameTooLong: `שם ההוצאה יכול להכיל עד ${MAX_EXPENSE_NAME_LENGTH} תווים`,
+  paidNegative: 'הסכום ששולם לא יכול להיות שלילי',
+  paidOverExpense: (cost) =>
+    cost === 0 ? 'קודם צריך להזין את עלות ההוצאה' : `הסכום ששולם לא יכול לעבור את עלות ההוצאה (${formatNumber(cost)} ₪)`,
+  paidOverVenue: (cost) =>
+    cost === 0 ? 'קודם צריך למלא את פרטי האירוע כדי לחשב את עלות האולם' : `הסכום ששולם לא יכול לעבור את עלות האולם (${formatNumber(cost)} ₪)`,
 }
 
 /**
@@ -83,10 +88,36 @@ function parseMoney(raw) {
 }
 
 /**
+ * Validates an amount already paid ("שולם עד כה"). Empty or missing means 0.
+ * It is NOT compared with the cost here: a cost lowered after a payment must never turn a
+ * recorded payment into an error (that is reported as an overpayment instead). New entries
+ * are capped by `checkNewPayment`.
+ * @param {string | undefined} raw
+ */
+export function parsePaid(raw) {
+  if (/^\s*[-−]/.test(String(raw ?? ''))) return { error: MESSAGES.paidNegative }
+  return parseMoney(raw)
+}
+
+/**
+ * The cap applied while the user ENTERS a payment: no more than the obligation's current cost.
+ * Format errors are left to `parseBudget` (they are shown like any other invalid field).
+ * @param {string} raw         The value being typed.
+ * @param {number | null} cost Current cost; null when unknown (other fields still invalid).
+ * @param {'expense' | 'venue'} kind
+ * @returns {string | null}    A Hebrew message, or null when the entry is acceptable.
+ */
+export function checkNewPayment(raw, cost, kind) {
+  const parsed = parsePaid(raw)
+  if (!('value' in parsed) || cost === null || parsed.value <= cost) return null
+  return kind === 'venue' ? MESSAGES.paidOverVenue(cost) : MESSAGES.paidOverExpense(cost)
+}
+
+/**
  * Validates a list of named amounts (expenses, family gifts). A name is required only
  * once the row has an amount, so a freshly added empty row is never an error.
  */
-function parseNamedAmounts(items, nameKey, { maxLength, tooLong, required }) {
+function parseNamedAmounts(items, nameKey, { maxLength, tooLong, required, withPaid = false }) {
   const errors = {}
   let errorCount = 0
   const values = items.map((item) => {
@@ -94,6 +125,8 @@ function parseNamedAmounts(items, nameKey, { maxLength, tooLong, required }) {
     const parsed = parseMoney(item.amount)
     const amount = 'value' in parsed ? parsed.value : 0
     if ('error' in parsed) fieldErrors.amount = parsed.error
+    const paidParsed = withPaid ? parsePaid(item.paid) : null
+    if (paidParsed && 'error' in paidParsed) fieldErrors.paid = paidParsed.error
 
     const name = item[nameKey].trim()
     if (name.length > maxLength) fieldErrors[nameKey] = tooLong
@@ -104,7 +137,9 @@ function parseNamedAmounts(items, nameKey, { maxLength, tooLong, required }) {
       errors[item.id] = fieldErrors
       errorCount += count
     }
-    return { id: item.id, [nameKey]: item[nameKey], amount }
+    const value = { id: item.id, [nameKey]: item[nameKey], amount }
+    if (withPaid) value.paid = 'value' in paidParsed ? paidParsed.value : 0
+    return value
   })
   const amountsValid = Object.values(errors).every((e) => !e.amount)
   return { values, errors, errorCount, total: amountsValid ? values.reduce((sum, v) => sum + v.amount, 0) : null }
@@ -120,13 +155,17 @@ function parseNamedAmounts(items, nameKey, { maxLength, tooLong, required }) {
  * @property {number | null} venueCost      Available as soon as the event fields are valid.
  * @property {number | null} expensesTotal  Sum of additional expenses; null while an amount is invalid.
  * @property {number | null} familyTotal    Sum of family gifts (0 when disabled); null while an amount is invalid.
+ * @property {{ venue: object | null, expenses: Record<string, object> }} rowPayments
+ *   Per-obligation `paymentStatus` for the input rows, available as soon as that row's cost is
+ *   valid (venue: once the event fields are valid). An invalid payment counts as 0 there.
  */
 
 /**
  * @param {{
  *   event: Record<string, string>,
- *   expenses: {id: string, name: string, amount: string}[],
+ *   expenses: {id: string, name: string, amount: string, paid?: string}[],
  *   familyGifts: { enabled: boolean, items: {id: string, label: string, amount: string}[] },
+ *   payments?: { venuePaid?: string },
  * }} state
  * @returns {ParsedBudget}
  */
@@ -156,7 +195,7 @@ export function parseBudget(state) {
   }
 
   const expenses = parseNamedAmounts(state.expenses, 'name', {
-    maxLength: MAX_EXPENSE_NAME_LENGTH, tooLong: MESSAGES.expenseNameTooLong, required: MESSAGES.expenseNameRequired,
+    maxLength: MAX_EXPENSE_NAME_LENGTH, tooLong: MESSAGES.expenseNameTooLong, required: MESSAGES.expenseNameRequired, withPaid: true,
   })
   values.expenses = expenses.values
   errors.expenses = expenses.errors
@@ -177,13 +216,29 @@ export function parseBudget(state) {
     values.familyGifts = []
   }
 
+  // Checked after the event fields so a payment error never hides the venue cost.
   const eventValid = Object.keys(errors.event).length === 0
-  const eventResult = eventValid ? calculateBudget({ ...values, expenses: [], familyGifts: [] }) : null
-  const partials = { eventResult, venueCost: eventResult?.venueCost ?? null, expensesTotal: expenses.total, familyTotal }
+  const venuePaid = parsePaid(state.payments?.venuePaid)
+  if ('error' in venuePaid) {
+    errors.payments = { venuePaid: venuePaid.error }
+    errorCount++
+  } else {
+    errors.payments = {}
+    values.venuePaid = venuePaid.value
+  }
+
+  const eventResult = eventValid ? calculateBudget({ ...values, venuePaid: 0, expenses: [], familyGifts: [] }) : null
+  // An invalid payment counts as 0 here; its field shows the error instead of a status.
+  const rowPayments = { venue: null, expenses: {} }
+  if (eventResult) rowPayments.venue = paymentStatus(eventResult.venueCost, venuePaid.value ?? 0)
+  for (const e of expenses.values) {
+    if (!expenses.errors[e.id]?.amount) rowPayments.expenses[e.id] = paymentStatus(e.amount, e.paid)
+  }
+  const partials = { eventResult, venueCost: eventResult?.venueCost ?? null, expensesTotal: expenses.total, familyTotal, rowPayments }
 
   if (errorCount > 0) return { values: null, errors, errorCount, isEmpty: false, ...partials }
 
   const r = calculateBudget(values)
-  const isEmpty = values.invitedGuests === 0 && r.attendingGuests === 0 && r.totalCost === 0 && r.totalIncome === 0
+  const isEmpty = values.invitedGuests === 0 && r.attendingGuests === 0 && r.totalCost === 0 && r.totalIncome === 0 && r.payments.totalPaid === 0
   return { values, errors, errorCount, isEmpty, ...partials }
 }

@@ -31,6 +31,16 @@
  * ── Family gifts ──────────────────────────────────────────────────────────────
  * Fixed income on top of guest gifts (when enabled). They must NOT be part of the
  * average guest gift; the UI says so. Scenario sliders do not change them.
+ *
+ * ── Payments (deposits) ───────────────────────────────────────────────────────
+ * `venuePaid` and each expense's `paid` are CUMULATIVE cash already paid toward costs that
+ * are already counted in `totalCost`. They are never costs themselves: they do not change
+ * the total cost, income, balance, break-even values or any venue/reserve calculation.
+ * Missing payments are 0. A payment larger than its (possibly recalculated) cost is kept
+ * as recorded and reported as an overpayment of THAT obligation; it is not credited
+ * against other obligations. Hence, per obligation and in total:
+ *   remainingToPay − overpaid = totalCost − totalPaid
+ * and with no overpayment, remainingToPay = totalCost − totalPaid exactly.
  */
 
 /**
@@ -38,6 +48,7 @@
  * @property {string} id
  * @property {string} name
  * @property {number} amount   Whole shekels, ≥ 0.
+ * @property {number} [paid]   Cumulative amount already paid (₪, ≥ 0). Missing = 0.
  */
 
 /**
@@ -54,6 +65,7 @@
  * @property {boolean} familyGiftsEnabled
  * @property {{id: string, label: string, amount: number}[]} familyGifts
  * @property {Expense[]} expenses         Additional (non-venue) expenses.
+ * @property {number} [venuePaid]         Cumulative amount already paid to the venue (₪). Missing = 0.
  */
 
 /**
@@ -115,6 +127,38 @@ export function calculateBreakEvenMealPrice({ income, fixedCosts, mealUnits }) {
 }
 
 /**
+ * Payment status of one obligation (the venue or an expense).
+ * @param {number} cost  The obligation's current cost.
+ * @param {number} paid  Cumulative amount paid toward it (kept as recorded, never clamped).
+ */
+export function paymentStatus(cost, paid) {
+  return { cost, paid, remaining: Math.max(0, cost - paid), overpaid: Math.max(0, paid - cost) }
+}
+
+/**
+ * Cash already paid toward the wedding's costs (see "Payments" above).
+ * @param {BudgetValues} v
+ * @param {number} venueCost  The venue cost from `calculateVenue` — never recomputed here.
+ */
+export function calculatePayments(v, venueCost) {
+  const venue = { id: 'venue', name: null, ...paymentStatus(venueCost, v.venuePaid ?? 0) }
+  const items = [venue, ...v.expenses.map((e) => ({ id: e.id, name: e.name, ...paymentStatus(e.amount, e.paid ?? 0) }))]
+  const sum = (key) => items.reduce((total, item) => total + item[key], 0)
+  const totalCost = sum('cost')
+  const remainingToPay = sum('remaining')
+  return {
+    venue,
+    totalPaid: sum('paid'),
+    remainingToPay,
+    overpaid: sum('overpaid'),
+    /** Obligations paid beyond their current cost, in display order (venue first). */
+    overpaidItems: items.filter((item) => item.overpaid > 0),
+    /** Share of the total cost already covered, 0–1; null when there is no cost. */
+    paidShare: totalCost > 0 ? (totalCost - remainingToPay) / totalCost : null,
+  }
+}
+
+/**
  * Full budget calculation.
  * @param {BudgetValues} v
  */
@@ -168,6 +212,7 @@ export function calculateBudget(v) {
     costPerAttendee: attendingGuests > 0 ? totalCost / attendingGuests : null,
     breakEvenGift,
     breakEvenMealPrice,
+    payments: calculatePayments(v, venue.venueCost),
   }
 }
 
@@ -198,7 +243,7 @@ export function followProportionally(override, base, scenario) {
 
 /**
  * Returns a NEW values object for a what-if scenario. The input is not mutated.
- * Reserve guests, family gifts, expenses and the guaranteed minimum are not changed by scenarios.
+ * Reserve guests, family gifts, expenses, payments and the guaranteed minimum are not changed by scenarios.
  *
  * @param {BudgetValues} values
  * @param {ScenarioValues} scenario  Whole, non-negative numbers.
