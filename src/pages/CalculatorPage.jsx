@@ -60,7 +60,7 @@ function Calculator({ source }) {
   const account = useAccount()
   const isAccount = source.mode === 'account'
   const [state, dispatch] = useReducer(budgetReducer, source, (s) => s.loadState())
-  const { event, expenses, familyGifts, notices, lastValidValues } = state
+  const { event, expenses, familyGifts, notices, payments, lastValidValues } = state
   /** Only the most recent deletion can be undone. */
   const [pendingUndo, setPendingUndo] = useState(null)
   const [highlightId, setHighlightId] = useState(null)
@@ -71,8 +71,8 @@ function Calculator({ source }) {
   // Persist the raw input on every change. Failures are tolerated (private mode, quota);
   // in an account, the sync engine saves to the cloud (debounced) and keeps unsaved edits.
   useEffect(() => {
-    source.save({ event, expenses, familyGifts, notices })
-  }, [source, event, expenses, familyGifts, notices])
+    source.save({ event, expenses, familyGifts, notices, payments })
+  }, [source, event, expenses, familyGifts, notices, payments])
 
   // A newer version from elsewhere (another device, a restored backup) replaces the form.
   useEffect(() => source.onRemoteChange((doc) => {
@@ -174,6 +174,12 @@ function Calculator({ source }) {
                 errors={parsed.errors.expenses}
                 venueCost={parsed.venueCost}
                 expensesTotal={parsed.expensesTotal}
+                venuePaid={{
+                  value: payments.venuePaid,
+                  error: parsed.errors.payments.venuePaid,
+                  onChange: (value) => dispatch(actions.venuePaidChanged(value)),
+                }}
+                rowPayments={parsed.rowPayments}
                 highlightId={highlightId}
                 onAdd={handleAddExpense}
                 onUpdate={(id, patch) => dispatch(actions.expenseUpdated(id, patch))}

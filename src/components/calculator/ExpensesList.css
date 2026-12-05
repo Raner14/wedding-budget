@@ -57,3 +57,25 @@
   }
   .exp-row .exp-icon { margin-inline-start: 4px; }
 }
+
+/* "Already paid" fields (venue row and every expense). */
+.pay-field {
+  display: grid; align-items: center; gap: 6px 10px;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+}
+.pay-label { font-size: 13px; color: var(--ink-soft); }
+.pay-field .input-wrap { min-height: 42px; }
+.pay-field .input-wrap input { font-size: 16px; padding: 8px 14px; }
+.pay-field .error, .pay-status { grid-column: 1 / -1; margin: 0; }
+.pay-status { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pay-done { color: #1F5E3D; }
+.pay-over { color: #8E2B39; }
+.venue-row .pay-field { flex: 1 1 100%; padding-top: 10px; border-top: 1px dashed #E3D3B2; }
+.exp-pay { grid-area: pay; min-width: 0; }
+.exp-row { grid-template-areas: "icon name del" "amount amount amount" "pay pay pay"; }
+
+@media (min-width: 640px) {
+  .pay-field { grid-template-columns: minmax(0, 1fr) 200px; }
+  .pay-label { justify-self: end; }
+  .exp-row { grid-template-areas: "icon name amount del" ". pay pay ."; }
+}

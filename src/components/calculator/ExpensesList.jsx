@@ -4,6 +4,7 @@ import Icon from '../Icon.jsx'
 import Reveal from '../Reveal.jsx'
 import AnimatedMoney from '../AnimatedMoney.jsx'
 import { Rings } from '../Botanicals.jsx'
+import PaymentField from './PaymentField.jsx'
 import { prefersReducedMotion } from '../motion.js'
 import { createExpense, MAX_EXPENSES } from '../../lib/budgetState.js'
 import { expenseIconKey } from '../../lib/expenseIcon.js'
@@ -14,20 +15,23 @@ const LEAVE_ANIMATION_MS = 220
 const displayName = (name) => name.trim() || 'ללא שם'
 
 /**
- * Step 2 — the automatic venue row plus the editable list of additional expenses.
+ * Step 2 — the automatic venue row plus the editable list of additional expenses, each with
+ * the amount already paid toward it.
  *
  * @param {{
- *   expenses: {id: string, name: string, amount: string}[],
- *   errors: Record<string, {name?: string, amount?: string}>,
+ *   expenses: {id: string, name: string, amount: string, paid: string}[],
+ *   errors: Record<string, {name?: string, amount?: string, paid?: string}>,
  *   venueCost: number | null,
  *   expensesTotal: number | null,
+ *   venuePaid: { value: string, error?: string, onChange: (value: string) => void },
+ *   rowPayments: import('../../lib/validation.js').ParsedBudget['rowPayments'],
  *   highlightId: string | null,
  *   onAdd: (expense: object) => void,
- *   onUpdate: (id: string, patch: {name?: string, amount?: string}) => void,
+ *   onUpdate: (id: string, patch: {name?: string, amount?: string, paid?: string}) => void,
  *   onRemove: (expense: object, index: number) => void,
  * }} props
  */
-export default function ExpensesList({ expenses, errors, venueCost, expensesTotal, highlightId, onAdd, onUpdate, onRemove }) {
+export default function ExpensesList({ expenses, errors, venueCost, expensesTotal, venuePaid, rowPayments, highlightId, onAdd, onUpdate, onRemove }) {
   const listRef = useRef(null)
   const addRef = useRef(null)
   const [leavingId, setLeavingId] = useState(null)
@@ -66,7 +70,7 @@ export default function ExpensesList({ expenses, errors, venueCost, expensesTota
         <div>
           <p className="card-kicker">שלב 2</p>
           <h3 id="expenses-title" className="card-title">כל מה שעושה את היום</h3>
-          <p className="card-desc">ערכו, הוסיפו או מחקו. הוצאה לא רלוונטית? השאירו 0.</p>
+          <p className="card-desc">ערכו, הוסיפו או מחקו. הוצאה לא רלוונטית? השאירו 0. שילמתם מקדמה? עדכנו כמה שולם עד כה.</p>
         </div>
       </div>
 
@@ -78,6 +82,16 @@ export default function ExpensesList({ expenses, errors, venueCost, expensesTota
           <a className="link-sm" href="#field-mealPrice">שינוי בפרטי האירוע</a>
         </div>
         <AnimatedMoney className="venue-amount" value={venueCost} />
+        <PaymentField
+          id="field-venuePaid"
+          label="שולם לאולם עד כה (₪)"
+          kind="venue"
+          value={venuePaid.value}
+          cost={venueCost}
+          error={venuePaid.error}
+          status={rowPayments.venue}
+          onChange={venuePaid.onChange}
+        />
       </div>
 
       {expenses.length > 0 ? (
@@ -130,6 +144,19 @@ export default function ExpensesList({ expenses, errors, venueCost, expensesTota
                     <span className="unit" aria-hidden="true">₪</span>
                   </div>
                   {error.amount && <p className="error" id={amountErrorId}><Icon name="alert" strokeWidth={2} /><span>{error.amount}</span></p>}
+                </div>
+                <div className="exp-pay">
+                  <PaymentField
+                    id={`expense-paid-${expense.id}`}
+                    label="שולם עד כה (₪)"
+                    accessibleLabel={`שולם עד כה עבור ${label} (₪)`}
+                    kind="expense"
+                    value={expense.paid}
+                    cost={rowPayments.expenses[expense.id]?.cost ?? null}
+                    error={error.paid}
+                    status={rowPayments.expenses[expense.id] ?? null}
+                    onChange={(paid) => onUpdate(expense.id, { paid })}
+                  />
                 </div>
                 <button
                   type="button"

@@ -91,3 +91,14 @@
   .col-summary { position: sticky; top: var(--sticky-top); }
   .balance-amount { font-size: 50px; }
 }
+
+/* Payment status — cash already paid toward the costs above (not part of the projection). */
+.bd-strong dt { font-weight: 600; color: var(--ink); }
+.bd-strong dd { font-weight: 700; }
+.bd-over dt, .bd-over dd { color: #8E2B39; }
+.bar-paid { background: linear-gradient(to left, var(--gold-300), var(--gold-700)); }
+.pay-progress { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.pay-progress .cmp-track { flex: 1; margin-top: 0; }
+.pay-progress-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.is-stale .bar-paid { filter: grayscale(1); opacity: .5; }

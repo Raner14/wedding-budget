@@ -86,6 +86,65 @@ function MealBreakEven({ breakEven, mealPrice }) {
   )
 }
 
+/** Payment status: total cost, already paid, still to pay — cash flow, not the projection. */
+function PaymentsSummary({ result }) {
+  const { totalPaid, remainingToPay, overpaid, overpaidItems, paidShare } = result.payments
+  const percent = paidShare === null ? 0 : Math.floor(paidShare * 100)
+  const itemName = (item) => (item.id === 'venue' ? 'אולם ומנות' : item.name.trim() || 'ללא שם')
+  return (
+    <section className="payments" aria-label="מצב התשלומים">
+      <p className="mini-title">מצב התשלומים</p>
+      <dl className="breakdown">
+        <div className="bd-row">
+          <dt>עלות החתונה הכוללת</dt>
+          <dd data-testid="payments-total"><AnimatedMoney value={result.totalCost} /></dd>
+        </div>
+        <div className="bd-row">
+          <dt>כבר שולם</dt>
+          <dd data-testid="payments-paid"><AnimatedMoney value={totalPaid} /></dd>
+        </div>
+        <div className="bd-row bd-strong">
+          <dt>נותר לשלם</dt>
+          <dd data-testid="payments-remaining"><AnimatedMoney value={remainingToPay} /></dd>
+        </div>
+        {overpaid > 0 && (
+          <div className="bd-row bd-over">
+            <dt>שולם ביתר</dt>
+            <dd data-testid="payments-overpaid"><AnimatedMoney value={overpaid} /></dd>
+          </div>
+        )}
+      </dl>
+      {paidShare !== null && (
+        <div
+          className="pay-progress"
+          role="progressbar"
+          aria-label="חלק העלות ששולם"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`שולמו ${percent}% מהעלות`}
+        >
+          <span className="cmp-track"><span className="cmp-bar bar-paid" style={{ width: `${percent}%` }} /></span>
+          <span className="pay-progress-label">{percent}% שולם</span>
+        </div>
+      )}
+      {overpaid > 0 && (
+        <div className="alert alert-warn" role="note">
+          <Icon name="warning" strokeWidth={2} />
+          <div>
+            <strong>שולם יותר מהעלות הנוכחית</strong>
+            <p>
+              {overpaidItems.map((item) => `${itemName(item)}: ${formatMoney(item.overpaid)}`).join(' · ')}.
+              {' '}הסכומים ששולמו נשמרו כפי שנרשמו — כדאי לבדוק מול הספק. היתרה לתשלום מחושבת לכל ספק בנפרד, כך שתשלום עודף לספק אחד לא מקטין את היתרה לאחרים.
+            </p>
+          </div>
+        </div>
+      )}
+      <p className="pay-note">תשלומים ומקדמות הם חלק מהעלות שכבר חושבה — הם לא הוצאה נוספת ולא משנים את המאזן הצפוי.</p>
+    </section>
+  )
+}
+
 /**
  * The budget summary card. Shows current results, or the last valid results
  * clearly marked as outdated while a field is invalid — never stale numbers unlabeled.
@@ -215,6 +274,8 @@ export default function BudgetSummary({ parsed, lastValidValues }) {
                 <p>בגלל מינימום המנות תשלמו על {formatNumber(result.unusedMeals)} מנות שלא ינוצלו ({formatMoney(result.unusedMeals * view.values.mealPrice)}).</p>
               </div>
             )}
+
+            <PaymentsSummary result={result} />
 
             <div className="metrics">
               <div className="metric">
