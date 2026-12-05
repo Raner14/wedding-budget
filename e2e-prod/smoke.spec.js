@@ -35,7 +35,9 @@ test('security headers: CSP limited to the production Supabase project', async (
 test('an existing guest budget and tasks from the previous version load unchanged', async ({ page }) => {
   const problems = await watch(page)
   await page.goto('/')
+  // Fresh storage, exactly as a returning user has it: only the previous version's keys.
   await page.evaluate(([b, t]) => {
+    localStorage.clear()
     localStorage.setItem('wedding-budget:v3', JSON.stringify(b))
     localStorage.setItem('wedding-budget:tasks:v1', JSON.stringify(t))
   }, [REAL_BUDGET, REAL_TASKS])
