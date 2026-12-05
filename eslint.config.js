@@ -20,7 +20,7 @@ export default defineConfig([
   },
   {
     // Node-side code: scripts, configs, integration and browser (Playwright) tests.
-    files: ['scripts/**', 'e2e/**', 'src/integration/**', '*.config.js'],
+    files: ['scripts/**', 'e2e/**', 'e2e-prod/**', 'src/integration/**', '*.config.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ])

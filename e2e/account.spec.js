@@ -91,6 +91,28 @@ test('a couple\'s full journey: sign-up with photo, verification, import, device
   await other.reload()
   await expect(other.getByLabel('כמה אורחים מזמינים?')).toHaveValue('190', { timeout: 20_000 })
 
+  // ── Payments recorded on two devices at once (different vendors and the venue) all reach the cloud ──
+  await page.getByRole('textbox', { name: 'סכום עבור צלם (₪)' }).fill('13000')
+  await page.getByRole('textbox', { name: 'סכום עבור די-ג׳יי (₪)' }).fill('6000')
+  await page.getByRole('textbox', { name: 'סכום עבור די-ג׳יי (₪)' }).blur()
+  await expect(async () => {
+    await other.reload()
+    await expect(other.getByRole('textbox', { name: 'סכום עבור די-ג׳יי (₪)' })).toHaveValue('6,000', { timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+  await page.getByLabel('שולם עד כה עבור צלם (₪)').fill('3,000')
+  await other.getByLabel('שולם עד כה עבור די-ג׳יי (₪)').fill('1,000')
+  await other.getByLabel('שולם לאולם עד כה (₪)').fill('20,000')
+  for (const device of [page, other]) {
+    await expect(async () => {
+      await device.reload()
+      await expect(device.getByLabel('שולם עד כה עבור צלם (₪)')).toHaveValue('3,000', { timeout: 3_000 })
+      await expect(device.getByLabel('שולם עד כה עבור די-ג׳יי (₪)')).toHaveValue('1,000', { timeout: 3_000 })
+      await expect(device.getByLabel('שולם לאולם עד כה (₪)')).toHaveValue('20,000', { timeout: 3_000 })
+    }).toPass({ timeout: 40_000 })
+  }
+  await expect(page.getByRole('region', { name: 'מצב התשלומים' }).getByTestId('payments-paid')).toContainText('24,000')
+  await expectNoHorizontalOverflow(page, expect)
+
   // ── Sign out: the browser's own (guest) data is shown again ──
   await page.getByRole('button', { name: /החשבון שלנו/ }).click()
   await page.getByRole('menuitem', { name: 'יציאה' }).click()
