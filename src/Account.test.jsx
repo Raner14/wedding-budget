@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './test/renderApp.jsx'
 import { createFakeRuntime } from './test/fakeRuntime.js'
@@ -332,8 +332,71 @@ describe('Sign-up', () => {
     await user.clear(screen.getByLabelText('סיסמה'))
     await user.type(screen.getByLabelText('סיסמה'), 'longer123')
     await user.click(screen.getByRole('button', { name: 'יצירת חשבון' }))
-    expect(await screen.findByRole('heading', { name: 'בדקו את תיבת המייל' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /נשאר רק לאמת את כתובת המייל!/ })).toBeTruthy()
     expect(runtime.users.get('new@example.test')).toMatchObject({ confirmed: false, wedding: { partner1_name: 'רן', partner2_name: 'עדי' } })
+  })
+
+  async function signUp(user, email = 'new@example.test') {
+    await user.type(await screen.findByLabelText('השם שלך'), 'רן')
+    await user.type(screen.getByLabelText('השם של בן/בת הזוג'), 'עדי')
+    await user.type(screen.getByLabelText('אימייל'), email)
+    await user.type(screen.getByLabelText('סיסמה'), 'longer123')
+    await user.click(screen.getByRole('button', { name: 'יצירת חשבון' }))
+  }
+
+  it('after a successful sign-up that needs verification: the full message, the address and a prominent spam tip', async () => {
+    const user = userEvent.setup()
+    renderApp('/signup', { runtime: createFakeRuntime() })
+    await signUp(user, 'Couple.New@example.test')
+    const heading = await screen.findByRole('heading', { level: 1, name: /נשאר רק לאמת את כתובת המייל!/ })
+    expect(heading.textContent).toBe('נשאר רק לאמת את כתובת המייל! 💌')
+    expect(document.activeElement).toBe(heading) // screen readers and phones land on the message
+    expect(screen.getByText('שלחנו אליכם הודעת אימות למייל שהזנתם. כדי להפעיל את החשבון, היכנסו למייל ולחצו על קישור האימות.')).toBeTruthy()
+    expect(screen.getByText('Couple.New@example.test')).toBeTruthy()
+    const tip = screen.getByRole('complementary', { name: 'לא מצאתם את המייל?' })
+    expect(within(tip).getByRole('heading', { level: 2, name: 'לא מצאתם את המייל?' })).toBeTruthy()
+    expect(normalize(tip.querySelector('p').textContent)).toBe('כדאי לבדוק גם בתיקיית הספאם או בדואר הזבל — לפעמים ההודעה מגיעה לשם.')
+    expect(screen.getByText(/לאחר אישור המייל תוכלו להתחבר לחשבון ולהתחיל לתכנן את החתונה שלכם/)).toBeTruthy()
+    // The form is gone; resend and the way to sign in remain.
+    expect(screen.queryByLabelText('סיסמה')).toBeNull()
+    expect(screen.getByRole('button', { name: 'שליחה חוזרת' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'לכניסה' })).toBeTruthy()
+  })
+
+  it('the message stays on screen (it is not a toast) until the user navigates away', async () => {
+    const user = userEvent.setup()
+    renderApp('/signup', { runtime: createFakeRuntime() })
+    await signUp(user)
+    await screen.findByRole('heading', { name: /נשאר רק לאמת/ })
+    await act(() => new Promise((r) => setTimeout(r, 1500)))
+    expect(screen.getByRole('complementary', { name: 'לא מצאתם את המייל?' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'שליחה חוזרת' }))
+    expect(await screen.findByText('שלחנו שוב.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /נשאר רק לאמת/ })).toBeTruthy()
+    await user.click(screen.getByRole('link', { name: 'לכניסה' }))
+    expect(await screen.findByRole('button', { name: 'כניסה' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /נשאר רק לאמת/ })).toBeNull()
+  })
+
+  it('a failed sign-up shows the error and never the verification message', async () => {
+    const user = userEvent.setup()
+    const runtime = createFakeRuntime()
+    runtime.setOffline(true)
+    renderApp('/signup', { runtime })
+    await signUp(user)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /נשאר רק לאמת/ })).toBeNull()
+    expect(screen.queryByText(/תיקיית הספאם/)).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'יצירת חשבון לזוג' })).toBeTruthy()
+    expect(screen.getByLabelText('אימייל').value).toBe('new@example.test') // nothing the user typed is lost
+    expect(runtime.users.has('new@example.test')).toBe(false)
+  })
+
+  it('invalid input shows field errors, not the verification message', async () => {
+    const user = userEvent.setup()
+    renderApp('/signup', { runtime: createFakeRuntime() })
+    await user.click(await screen.findByRole('button', { name: 'יצירת חשבון' }))
+    expect(screen.queryByRole('heading', { name: /נשאר רק לאמת/ })).toBeNull()
   })
 
   it('asks to choose the photo again when it cannot be restored after verification', async () => {

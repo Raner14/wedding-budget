@@ -135,6 +135,59 @@ test('guest calculator, precise sliders, tasks — RTL and mobile layout', async
   expect(problems).toEqual([])
 })
 
+/**
+ * Sign-up confirmation screen on the live site WITHOUT creating an account: the sign-up request
+ * is answered inside the test browser (never sent to Supabase), so no user or e-mail is created.
+ */
+async function fillSignup(page, email) {
+  await page.goto('/signup')
+  await page.getByLabel('השם שלך').fill('בדיקה')
+  await page.getByLabel('השם של בן/בת הזוג').fill('עשן')
+  await page.getByLabel('אימייל').fill(email)
+  await page.getByLabel('סיסמה').fill('smoke-test-123')
+}
+
+test('sign-up needing verification shows the e-mail message with a prominent spam tip (request mocked)', async ({ page }) => {
+  const problems = await watch(page)
+  const email = 'smoke-signup@example.test'
+  await page.route(`${PROJECT}/auth/v1/signup**`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ id: '00000000-0000-4000-8000-000000000000', aud: 'authenticated', role: 'authenticated', email, user_metadata: {}, app_metadata: {}, identities: [], created_at: new Date().toISOString() }),
+  }))
+  await fillSignup(page, email)
+  await page.getByRole('button', { name: 'יצירת חשבון' }).click()
+  const heading = page.getByRole('heading', { level: 1, name: /נשאר רק לאמת את כתובת המייל!/ })
+  await expect(heading).toBeVisible()
+  await expect(heading).toBeFocused()
+  await expect(page.getByText('שלחנו אליכם הודעת אימות למייל שהזנתם. כדי להפעיל את החשבון, היכנסו למייל ולחצו על קישור האימות.')).toBeVisible()
+  await expect(page.getByText(email)).toBeVisible()
+  const tip = page.getByRole('complementary', { name: 'לא מצאתם את המייל?' })
+  await expect(tip).toBeVisible()
+  await expect(tip).toContainText('כדאי לבדוק גם בתיקיית הספאם או בדואר הזבל — לפעמים ההודעה מגיעה לשם.')
+  await expect(page.getByText(/לאחר אישור המייל תוכלו להתחבר לחשבון ולהתחיל לתכנן את החתונה שלכם/)).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await noOverflow(page)
+  await page.waitForTimeout(1000)
+  await expect(heading).toBeVisible() // stays until the user navigates away
+  expect(problems).toEqual([])
+})
+
+test('a failed sign-up shows the error, not the verification message (request mocked)', async ({ page }) => {
+  const problems = await watch(page)
+  await page.route(`${PROJECT}/auth/v1/signup**`, (route) => route.fulfill({
+    status: 429, contentType: 'application/json',
+    body: JSON.stringify({ code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' }),
+  }))
+  await fillSignup(page, 'smoke-fail@example.test')
+  await page.getByRole('button', { name: 'יצירת חשבון' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /נשאר רק לאמת/ })).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: 'יצירת חשבון לזוג' })).toBeVisible()
+  await expect(page.getByLabel('אימייל')).toHaveValue('smoke-fail@example.test')
+  expect(problems.filter((p) => !/status of 429/.test(p))).toEqual([])
+})
+
 test('account pages load, reach Supabase through the CSP, and never reveal accounts', async ({ page }) => {
   const problems = await watch(page)
   await page.goto('/login')

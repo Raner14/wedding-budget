@@ -35,3 +35,23 @@
   .photo-picker { grid-template-columns: 220px 1fr; }
   .photo-picker-frame { max-width: none; }
 }
+
+/* After sign-up: "verify your e-mail", with a prominent spam-folder tip. */
+.verify-email .section-sub { margin-inline: auto; max-width: 40ch; }
+.verify-address {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 14px 0 0; padding: 8px 14px;
+  border-radius: 999px; background: var(--champagne-100); border: 1px solid #EBDDBF;
+  font-weight: 600; color: var(--ink); overflow-wrap: anywhere;
+}
+.verify-address svg { flex: none; width: 18px; height: 18px; color: var(--gold-700); }
+.verify-address bdi { min-width: 0; }
+.spam-tip {
+  display: flex; align-items: flex-start; gap: 12px; margin-top: 18px; padding: 16px 18px; text-align: start;
+  border-radius: 18px; background: #FFF6E2; border: 1.5px solid #E6C677; color: #5C4000;
+  box-shadow: 0 10px 24px -18px rgb(120 80 20 / .5);
+}
+.spam-tip svg { flex: none; width: 22px; height: 22px; margin-top: 2px; }
+.spam-tip h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: #4A3300; }
+.spam-tip p { margin: 0; font-size: 15px; line-height: 1.6; }
+.spam-tip strong { font-weight: 700; }
+.verify-next { margin: 18px 0 0; font-size: 15px; color: var(--ink-soft); line-height: 1.6; }

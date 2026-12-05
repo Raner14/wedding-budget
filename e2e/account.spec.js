@@ -34,8 +34,11 @@ test('a couple\'s full journey: sign-up with photo, verification, import, device
   await expect(page.getByTestId('photo-preview')).toBeVisible()
   await expectNoHorizontalOverflow(page, expect)
   await page.getByRole('button', { name: 'יצירת חשבון' }).click()
-  await expect(page.getByRole('heading', { name: 'בדקו את תיבת המייל' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /נשאר רק לאמת את כתובת המייל!/ })).toBeVisible()
+  await expect(page.getByText(email)).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'לא מצאתם את המייל?' })).toBeVisible()
   await expect(page.getByText('התמונה שבחרתם תעלה אוטומטית')).toBeVisible()
+  await expectNoHorizontalOverflow(page, expect)
 
   // ── Verify the e-mail (Mailpit) → signed in ──
   await page.goto(await verificationLink(email))

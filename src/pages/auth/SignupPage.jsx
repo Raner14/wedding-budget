@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { authErrorMessage, PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../../account/authErrors.js'
 import { cleanName, MAX_NAME_LENGTH } from '../../account/coupleName.js'
 import { clearPendingPhoto, savePendingPhoto } from '../../account/pendingPhoto.js'
 import PhotoPicker from '../../account/PhotoPicker.jsx'
+import Icon from '../../components/Icon.jsx'
 import AuthLayout from './AuthLayout.jsx'
 import TextField from './TextField.jsx'
 import { useAuthRuntime } from './useAuthRuntime.js'
@@ -18,6 +19,11 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
   const [resent, setResent] = useState(false)
+
+  // The confirmation replaces the form: move focus (and the view, on phones) to its heading.
+  useEffect(() => {
+    if (sent) document.getElementById('page-title')?.focus()
+  }, [sent])
 
   if (account.status === 'signed-in' && !busy) return <Navigate to="/" replace />
 
@@ -74,16 +80,38 @@ export default function SignupPage() {
 
   if (sent) {
     return (
-      <AuthLayout kicker="כמעט סיימנו" title="בדקו את תיבת המייל">
-        <p className="section-sub">
-          שלחנו מייל אימות אל <bdi dir="ltr">{sent.email}</bdi>. לחצו על הקישור שבמייל, ואז היכנסו לחשבון.
-        </p>
-        {sent.keptPhoto === true && <p className="form-success">התמונה שבחרתם תעלה אוטומטית בכניסה הראשונה מהדפדפן הזה.</p>}
-        {sent.keptPhoto === false && <p className="form-error">לא הצלחנו לשמור את התמונה בדפדפן. תוכלו להוסיף אותה אחרי הכניסה, בהגדרות החשבון.</p>}
-        <p className="auth-note">לא הגיע? בדקו בתיקיית הספאם, או שלחו שוב.</p>
-        {resent ? <p className="form-success" role="status">שלחנו שוב.</p> : <button type="button" className="btn btn-soft" onClick={resend}>שליחה חוזרת</button>}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="auth-links"><Link to="/login">לכניסה</Link></div>
+      <AuthLayout
+        kicker="כמעט סיימנו"
+        title={<>נשאר רק לאמת את כתובת המייל! <span aria-hidden="true">💌</span></>}
+      >
+        <div className="verify-email" data-testid="verify-email">
+          <p className="section-sub">
+            שלחנו אליכם הודעת אימות למייל שהזנתם. כדי להפעיל את החשבון, היכנסו למייל ולחצו על קישור האימות.
+          </p>
+          {sent.email && (
+            <p className="verify-address">
+              <Icon name="mail" />
+              <span className="sr-only">כתובת המייל: </span>
+              <bdi dir="ltr">{sent.email}</bdi>
+            </p>
+          )}
+          <aside className="spam-tip" aria-labelledby="spam-tip-title">
+            <Icon name="warning" strokeWidth={2} />
+            <div>
+              <h2 id="spam-tip-title">לא מצאתם את המייל?</h2>
+              <p>כדאי לבדוק גם בתיקיית <strong>הספאם</strong> או ב<strong>דואר הזבל</strong> — לפעמים ההודעה מגיעה לשם.</p>
+            </div>
+          </aside>
+          <p className="verify-next">
+            לאחר אישור המייל תוכלו להתחבר לחשבון ולהתחיל לתכנן את החתונה שלכם <span aria-hidden="true">💍</span>
+          </p>
+          {sent.keptPhoto === true && <p className="form-success">התמונה שבחרתם תעלה אוטומטית בכניסה הראשונה מהדפדפן הזה.</p>}
+          {sent.keptPhoto === false && <p className="form-error">לא הצלחנו לשמור את התמונה בדפדפן. תוכלו להוסיף אותה אחרי הכניסה, בהגדרות החשבון.</p>}
+          <p className="auth-note">עדיין לא הגיע?</p>
+          {resent ? <p className="form-success" role="status">שלחנו שוב.</p> : <button type="button" className="btn btn-soft" onClick={resend}>שליחה חוזרת</button>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="auth-links"><Link to="/login">לכניסה</Link></div>
+        </div>
       </AuthLayout>
     )
   }
