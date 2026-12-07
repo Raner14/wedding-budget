@@ -10,7 +10,7 @@ export default function NotFoundPage() {
         <h1 id="page-title" tabIndex={-1}>הדף הזה לא נמצא</h1>
         <p>אולי הקישור השתנה. אפשר לחזור לאחד הדפים שלנו:</p>
         <div className="not-found-actions">
-          <Link className="btn btn-gold" to="/">למחשבון החתונה</Link>
+          <Link className="btn btn-gold" to="/budget">למחשבון החתונה</Link>
           <Link className="btn btn-soft" to="/tasks">למשימות שלנו</Link>
         </div>
       </main>

@@ -50,7 +50,7 @@ export default function UpdatePasswordPage() {
     return (
       <AuthLayout title="הסיסמה עודכנה">
         <p className="form-success" role="status">מעכשיו נכנסים עם הסיסמה החדשה.</p>
-        <button type="button" className="btn btn-gold" onClick={() => navigate('/')}>לדף הבית</button>
+        <button type="button" className="btn btn-gold" onClick={() => navigate('/budget')}>לדף הבית</button>
       </AuthLayout>
     )
   }

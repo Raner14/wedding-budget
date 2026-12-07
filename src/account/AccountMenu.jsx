@@ -46,13 +46,13 @@ function SignedInMenu({ account }) {
     setOpen(false)
     setSignOutState('saving')
     const result = await account.requestSignOut()
-    if (result.ok) { setSignOutState(null); navigate('/') } else setSignOutState('unsaved')
+    if (result.ok) { setSignOutState(null); navigate('/budget') } else setSignOutState('unsaved')
   }
 
   async function leaveKeepingChanges() {
     await account.finishSignOut()
     setSignOutState(null)
-    navigate('/')
+    navigate('/budget')
   }
 
   async function downloadAndLeave() {
@@ -87,6 +87,10 @@ function SignedInMenu({ account }) {
           <Link to="/account" role="menuitem" className="account-menu-item" onClick={() => setOpen(false)}>
             <Icon name="edit" strokeWidth={2} />
             הגדרות החשבון
+          </Link>
+          <Link to="/welcome" role="menuitem" className="account-menu-item" onClick={() => setOpen(false)}>
+            <Icon name="info" strokeWidth={2} />
+            על מתחתנים בראש שקט
           </Link>
           <button type="button" role="menuitem" className="account-menu-item" onClick={signOut}>
             <Icon name="logout" strokeWidth={2} />

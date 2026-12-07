@@ -14,7 +14,7 @@ export default function AuthCallbackPage() {
   const account = useAuthRuntime()
   const error = linkError()
 
-  if (account.status === 'signed-in') return <Navigate to="/" replace />
+  if (account.status === 'signed-in') return <Navigate to="/budget" replace />
   if (error) {
     return (
       <AuthLayout title="הקישור לא תקין">

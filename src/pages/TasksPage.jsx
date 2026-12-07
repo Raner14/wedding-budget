@@ -10,6 +10,7 @@ import TaskComposer from '../components/tasks/TaskComposer.jsx'
 import TaskList from '../components/tasks/TaskList.jsx'
 import { UNDO_TIMEOUT_MS } from '../components/undo.js'
 import { isStorageAvailable } from '../lib/safeStorage.js'
+import { markVisited } from '../lib/visitMarker.js'
 import { createTask, MAX_TASKS, TASK_MESSAGES, taskActions, taskProgress, taskReducer } from '../lib/taskState.js'
 import { useDocumentSource } from '../account/accountContext.js'
 import DocumentState from '../components/DocumentState.jsx'
@@ -18,6 +19,8 @@ import './TasksPage.css'
 
 export default function TasksPage() {
   const document = useDocumentSource('tasks')
+  // Entering the app (as a guest or a couple) makes `/` skip the landing page next time.
+  useEffect(() => { markVisited() }, [])
   if (document.status !== 'ready') {
     return (
       <div className="app-inner">
@@ -112,7 +115,7 @@ function Tasks({ source }) {
               <p>הדפדפן לא מאפשר לשמור נתונים, ולכן המשימות יימחקו ברענון הדף.</p>
             </div>
           )}
-          <p>{isAccount ? 'המשימות נשמרות בחשבון שלכם ומסונכרנות בין המכשירים.' : 'המשימות נשמרות רק בדפדפן שלכם ולא נשלחות לשום שרת.'}</p>
+          <p>{isAccount ? 'המשימות נשמרות בחשבון שלכם ומסונכרנות בין המכשירים.' : 'המשימות נשמרות רק בדפדפן שלכם, לא נשלחות לשום שרת ולא מסתנכרנות אוטומטית בין מכשירים.'}</p>
           <div className="footer-actions"><BackupButton /></div>
         </SiteFooter>
       </div>

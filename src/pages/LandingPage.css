@@ -1,0 +1,110 @@
+/* Public landing page. Mobile first: copy and both entry buttons come before the artwork. */
+.landing { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.landing main:focus { outline: none; }
+
+/* ---------- Hero ---------- */
+.landing-hero { display: grid; gap: 28px; padding: 18px 4px 8px; }
+.landing-copy { text-align: center; }
+.landing-title {
+  margin: 16px 0 0; font-family: var(--font-serif); font-weight: 500;
+  font-size: clamp(34px, 9.4vw, 44px); line-height: 1.15; letter-spacing: -.01em; color: var(--ink);
+  text-wrap: balance;
+}
+.landing-title .hl { white-space: normal; }
+.landing-sub { margin: 18px auto 0; max-width: 34ch; font-size: 17px; line-height: 1.65; color: var(--ink-soft); text-wrap: pretty; }
+
+.landing-actions { display: grid; gap: 12px; margin-top: 24px; }
+.landing-actions .btn { width: 100%; }
+.landing-login { margin: 14px 0 0; font-size: 15px; color: var(--ink-soft); }
+.landing-login a, .landing-note a { color: var(--rose-600); font-weight: 600; text-underline-offset: 3px; }
+.landing-note {
+  display: inline-flex; align-items: flex-start; gap: 8px; margin: 16px auto 0; max-width: 40ch;
+  padding: 10px 14px; border-radius: 16px; background: rgb(255 253 250 / .8); border: 1px solid var(--line);
+  font-size: 13.5px; line-height: 1.55; color: var(--muted); text-align: start;
+}
+.landing-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--sage-600); }
+
+/* ---------- Artwork ---------- */
+.landing-art { position: relative; margin: 0 auto; width: min(100%, 420px); }
+.landing-art-frame {
+  position: relative; aspect-ratio: 4 / 3.4; overflow: hidden;
+  border-radius: 999px 999px 28px 28px / 70% 70% 28px 28px;
+  border: 6px solid var(--surface); outline: 1px solid var(--gold-300); outline-offset: 5px;
+  background: linear-gradient(160deg, var(--blush-100), var(--champagne-100));
+  box-shadow: 0 28px 50px -26px rgb(150 85 60 / .55);
+}
+.landing-art-frame .brand-art img { object-fit: cover; object-position: 50% 62%; }
+.landing-sprig-a { width: 80px; top: -22px; inset-inline-end: -12px; transform: scaleX(-1) rotate(-8deg); }
+.landing-sprig-b { width: 72px; bottom: 26px; inset-inline-start: -16px; transform: rotate(160deg); }
+.landing-blossom { position: absolute; width: 32px; top: 16px; inset-inline-start: 18px; pointer-events: none; }
+
+/* ---------- Sections ---------- */
+.landing-section { margin-top: 56px; }
+.landing-section-head { text-align: center; margin-bottom: 22px; }
+.landing-section-head h2, .landing-final h2 {
+  margin: 6px 0 0; font-family: var(--font-serif); font-weight: 500; font-size: 28px; line-height: 1.25; color: var(--ink);
+  text-wrap: balance;
+}
+
+.landing-features { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.landing-feature { padding: 20px 20px 22px; }
+.landing-feature h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; font-size: 18px; font-weight: 600; color: var(--ink); }
+.landing-feature p { margin: 6px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink-soft); }
+.landing-feature-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  background: var(--blush-50); border: 1px solid var(--blush-100); color: var(--rose-600);
+}
+.landing-feature-icon svg { width: 22px; height: 22px; }
+.landing-feature.is-soon { border-style: dashed; background: rgb(255 253 250 / .6); }
+.landing-feature.is-soon .landing-feature-icon { background: var(--sage-100); border-color: var(--sage-300); color: var(--sage-700); }
+/* The "coming soon" item spans the row from tablet up, laid out horizontally, so it never sits orphaned. */
+
+.landing-modes { display: grid; gap: 14px; }
+.landing-mode { padding: 22px; }
+.landing-mode h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 22px; }
+.landing-mode h3 svg { width: 22px; height: 22px; color: var(--gold-500); }
+.landing-mode ul { margin: 12px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 15px; line-height: 1.55; color: var(--ink-soft); }
+.landing-mode li::marker { color: var(--gold-500); }
+
+.landing-final { margin-top: 56px; padding: 30px 20px; text-align: center; }
+.landing-final > p { margin: 8px 0 0; color: var(--ink-soft); }
+.landing-final .landing-actions { max-width: 520px; margin-inline: auto; }
+
+/* ---------- Tablet ---------- */
+@media (min-width: 640px) {
+  .landing-hero { padding-top: 28px; }
+  .landing-title { font-size: 52px; }
+  .landing-actions { grid-auto-flow: column; grid-auto-columns: max-content; justify-content: center; }
+  .landing-actions .btn { width: auto; }
+  .landing-art { width: min(100%, 520px); }
+  .landing-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing-feature.is-soon { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; padding-block: 16px; }
+  .landing-feature.is-soon .landing-feature-icon { grid-row: span 2; }
+  .landing-feature.is-soon h3 { margin-top: 0; }
+  .landing-feature.is-soon p { margin-top: 2px; }
+  .landing-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing-modes.is-single { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  .landing-section-head h2, .landing-final h2 { font-size: 34px; }
+  .landing-final { padding: 40px 32px; }
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width: 1024px) {
+  .landing-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 56px;
+    min-height: min(640px, calc(100vh - var(--nav-height) - 24px)); padding: 24px 12px 8px;
+  }
+  .landing-copy { text-align: start; }
+  .landing-title { font-size: 64px; line-height: 1.08; }
+  .landing-sub { margin-inline: 0; font-size: 20px; max-width: 36ch; }
+  .landing-actions { justify-content: start; margin-top: 32px; }
+  .landing-note { margin-inline: 0; }
+  .landing-art { width: 100%; }
+  .landing-art-frame { aspect-ratio: 1 / 1.02; border-width: 10px; outline-offset: 8px; }
+  .landing-sprig-a { width: 140px; top: -36px; inset-inline-end: -36px; }
+  .landing-sprig-b { width: 130px; bottom: 60px; inset-inline-start: -50px; }
+  .landing-blossom { width: 52px; top: 36px; }
+  .landing-features { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .landing-section { margin-top: 80px; }
+  .landing-final { margin-top: 80px; }
+}

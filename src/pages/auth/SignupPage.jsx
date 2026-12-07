@@ -25,7 +25,7 @@ export default function SignupPage() {
     if (sent) document.getElementById('page-title')?.focus()
   }, [sent])
 
-  if (account.status === 'signed-in' && !busy) return <Navigate to="/" replace />
+  if (account.status === 'signed-in' && !busy) return <Navigate to="/budget" replace />
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -59,7 +59,7 @@ export default function SignupPage() {
         setSent({ email, keptPhoto })
         setBusy(false)
       } else {
-        navigate('/', { replace: true })
+        navigate('/budget', { replace: true })
       }
     } catch (err) {
       if (photo) await clearPendingPhoto()

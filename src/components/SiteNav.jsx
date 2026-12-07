@@ -16,7 +16,7 @@ export default function SiteNav() {
         <nav aria-label="ניווט ראשי">
           <ul className="nav-links">
             <li>
-              <NavLink to="/" end className="nav-link">
+              <NavLink to="/budget" end className="nav-link">
                 <Icon name="gift" />
                 מחשבון חתונה
               </NavLink>

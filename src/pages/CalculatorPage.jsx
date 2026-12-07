@@ -21,6 +21,7 @@ import {
 } from '../lib/budgetState.js'
 import { formatNumber } from '../lib/format.js'
 import { isStorageAvailable } from '../lib/safeStorage.js'
+import { markVisited } from '../lib/visitMarker.js'
 import { parseBudget, parseWhole } from '../lib/validation.js'
 import { calculateAttendingGuests } from '../lib/budget.js'
 import { UNDO_TIMEOUT_MS } from '../components/undo.js'
@@ -44,6 +45,8 @@ function attendingFrom(event, parsed) {
 
 export default function CalculatorPage() {
   const document = useDocumentSource('budget')
+  // Entering the app (as a guest or a couple) makes `/` skip the landing page next time.
+  useEffect(() => { markVisited() }, [])
   if (document.status !== 'ready') {
     return (
       <div className="app-inner">
@@ -205,7 +208,7 @@ function Calculator({ source }) {
           <p>
             התוצאות הן הערכה בלבד ואינן מהוות ייעוץ פיננסי. כל המחירים כוללים מע״מ.
             <br />
-            {isAccount ? 'הנתונים נשמרים בחשבון שלכם ומסונכרנים בין המכשירים.' : 'הנתונים נשמרים רק בדפדפן שלכם ולא נשלחים לשום שרת.'}
+            {isAccount ? 'הנתונים נשמרים בחשבון שלכם ומסונכרנים בין המכשירים.' : 'הנתונים נשמרים רק בדפדפן שלכם, לא נשלחים לשום שרת ולא מסתנכרנים אוטומטית בין מכשירים.'}
           </p>
           <div className="footer-actions">
             <BackupButton />

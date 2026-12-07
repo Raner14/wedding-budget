@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [resent, setResent] = useState(false)
 
-  if (account.status === 'signed-in' && !busy) return <Navigate to="/" replace />
+  if (account.status === 'signed-in' && !busy) return <Navigate to="/budget" replace />
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -29,7 +29,7 @@ export default function LoginPage() {
     try {
       const runtime = await account.ensureRuntime()
       await runtime.auth.signIn({ email: email.trim(), password })
-      navigate('/', { replace: true })
+      navigate('/budget', { replace: true })
     } catch (err) {
       setUnconfirmed(err?.code === 'email_not_confirmed' || /not confirmed/i.test(err?.message ?? ''))
       setError(authErrorMessage(err))
@@ -61,7 +61,7 @@ export default function LoginPage() {
       <div className="auth-links">
         <Link to="/reset-password">שכחתם את הסיסמה?</Link>
         <span>עוד אין לכם חשבון? <Link to="/signup">ליצירת חשבון</Link></span>
-        <Link to="/">להמשיך בלי חשבון</Link>
+        <Link to="/budget">להמשיך בלי חשבון</Link>
       </div>
     </AuthLayout>
   )
