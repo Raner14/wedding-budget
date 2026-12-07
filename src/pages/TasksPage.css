@@ -111,3 +111,4 @@
   .composer-btn { flex: 0 0 auto; }
 }
 .mini-arch img.couple-photo { object-position: 50% 40%; }
+.mini-arch .brand-art img { object-fit: cover; object-position: 50% 70%; }

@@ -26,8 +26,10 @@ dist-ssr
 # Personal photo originals — never committed
 design-preview/images/
 
-# Optimized couple photos (public/images/couple-*.jpg) ARE tracked — publication approved.
-# Guard: never commit full-resolution or other source formats into public/images.
+# The site no longer publishes any personal photo. Guard against re-adding one by accident
+# (couples' own photos live only in the private Supabase bucket, never in the repository).
+public/images/couple-*
+public/**/couple-*
 public/images/*.png
 public/images/*.heic
 public/images/*.tif

@@ -3,17 +3,10 @@ import Icon from './Icon.jsx'
 import Reveal from './Reveal.jsx'
 import { Blossom, Heart, Rings, Sprig } from './Botanicals.jsx'
 import { Link } from 'react-router'
+import BrandIllustration from './BrandIllustration.jsx'
 import { useAccount } from '../account/accountContext.js'
 import { coupleNames } from '../account/coupleName.js'
 import './Hero.css'
-
-const HERO_WIDTHS = [640, 960, 1280, 1672]
-const srcSet = (ext) => HERO_WIDTHS.map((w) => `/images/couple-${w}.${ext} ${w}w`).join(', ')
-/*
- * The frame crops with object-fit: cover by HEIGHT, so the rendered image width is
- * frame height × 16:9 → mobile 300px → ~533px, tablet 400px → ~711px, desktop 580px → ~1030px.
- */
-const PHOTO_SIZES = '(min-width: 1024px) 1030px, (min-width: 640px) 711px, 533px'
 
 export default function Hero() {
   const account = useAccount()
@@ -21,10 +14,8 @@ export default function Hero() {
   return <GuestHero />
 }
 
-/** The original landing hero (guests, and whenever accounts are off). */
+/** The calculator hero for guests (and whenever accounts are off): the site's public artwork, no personal photo. */
 function GuestHero() {
-  const [photoFailed, setPhotoFailed] = useState(false)
-
   return (
     <section className="hero" aria-labelledby="page-title">
       <div className="hero-grid">
@@ -54,30 +45,12 @@ function GuestHero() {
         </Reveal>
 
         <Reveal as="figure" className="hero-photo">
-          <div className="photo-frame">
-            {photoFailed ? (
-              <div className="photo-fallback" aria-hidden="true"><Rings className="photo-fallback-icon" />התמונה שלנו</div>
-            ) : (
-              <picture>
-                <source type="image/webp" srcSet={srcSet('webp')} sizes={PHOTO_SIZES} />
-                <img
-                  src="/images/couple-1280.jpg"
-                  srcSet={srcSet('jpg')}
-                  sizes={PHOTO_SIZES}
-                  width="1672"
-                  height="941"
-                  alt="אנחנו, הזוג שמאחורי האתר, מחובקים ומחייכים מול שקיעה על חוף הים"
-                  fetchPriority="high"
-                  decoding="async"
-                  onError={() => setPhotoFailed(true)}
-                />
-              </picture>
-            )}
+          <div className="photo-frame photo-frame-art">
+            <BrandIllustration priority />
           </div>
           <Sprig className="sprig sprig-a" />
           <Sprig className="sprig sprig-b" />
           <Blossom className="blossom-a" />
-          <figcaption className="love-note"><Heart />נבנה באהבה, לקראת החתונה שלנו</figcaption>
         </Reveal>
       </div>
     </section>
