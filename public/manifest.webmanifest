@@ -1,0 +1,13 @@
+{
+  "name": "מתחתנים בראש שקט",
+  "short_name": "בראש שקט",
+  "description": "מנהלים את התקציב, התשלומים והמשימות של החתונה במקום אחד.",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#FFFBF5",
+  "theme_color": "#FFFBF5",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
