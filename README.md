@@ -2,7 +2,10 @@
 
 A Hebrew-first (RTL) wedding planning web app for couples in Israel:
 
-- **Budget calculator** (`/`) — guests and attendance, meal price with a guaranteed minimum,
+- **Public landing page** (`/` for new visitors, `/welcome` always) — what the product does and two
+  ways in: **הרשמה / התחברות** (the existing Supabase sign-up / login) or **שימוש ללא חשבון**
+  (the existing guest mode).
+- **Budget calculator** (`/budget`) — guests and attendance, meal price with a guaranteed minimum,
   optional **reserves** (pay only for reserve guests who come), gifts with optional **family gifts**,
   editable expenses with undo, **payment & deposit tracking** (how much was already paid to the venue
   and to each vendor), a live summary (profit/loss, break-even gift and meal price, paid / still to pay),
@@ -33,6 +36,7 @@ npm run lint
 npm run build       # production build to dist/
 npm run preview     # serve the production build (http://localhost:4173)
 npm run check:secrets  # fail if a secret could reach dist/ or a tracked file
+node scripts/build-og-image.mjs  # regenerate public/og-image.jpg (social preview, 1200×630)
 
 # Local Supabase (Docker) — accounts development and security tests, never a cloud project
 npm run db:start          # start the local stack (prints URL and local demo keys)
@@ -55,15 +59,17 @@ arrive in the local Mailpit inbox at http://127.0.0.1:54324.
 ```
 src/
   lib/          pure logic (no React): budget.js, validation.js, budgetState.js,
-                budgetStorage.js, taskState.js, taskStorage.js, safeStorage.js, format.js
-  components/   shared UI (Hero, SiteNav, SiteFooter, Icon, Botanicals, AnimatedMoney, UndoToast…)
+                budgetStorage.js, taskState.js, taskStorage.js, safeStorage.js, format.js, visitMarker.js
+  assets/brand/ public artwork (brand-arch.svg; optional licensed wedding-illustration.*)
+  components/   shared UI (Hero, BrandIllustration, SiteNav, SiteFooter, Icon, Botanicals, AnimatedMoney, UndoToast…)
     calculator/ calculator UI (EventDetailsForm, ExpensesList, PaymentField, BudgetSummary, WhatIfPanel…)
     tasks/      task planner UI (TaskComposer, TaskList, TaskItem, TaskProgress, TasksHeader)
-  pages/        CalculatorPage, TasksPage, NotFoundPage
+  pages/        LandingPage, CalculatorPage, TasksPage, NotFoundPage, auth/
   styles/       tokens.css, base.css, components.css
 ```
 
-Storage keys: `wedding-budget:v4` (calculator) and `wedding-budget:tasks:v1` (tasks).
+Storage keys: `wedding-budget:v4` (calculator) and `wedding-budget:tasks:v1` (tasks), plus the
+additive landing-page marker `wedding-budget:visited` (see "Landing page & routes").
 Stored data is versioned and sanitized on load; corrupted data falls back to defaults.
 Calculator data saved by earlier versions (`wedding-budget:v3`, `wedding-budget:v2`, then
 `wedding-budget:v1`) is migrated once on load, only when no newer data exists. Older keys are never
@@ -193,16 +199,71 @@ The CSP in `vercel.json` allows only the production Supabase project (API calls 
 `design-preview/index.html` (calculator) and `design-preview/tasks.html` (task planner) are the
 approved, self-contained visual prototypes. They are references only and are not imported by the app.
 
-## Personal photo
+## Landing page & routes
 
-- `design-preview/images/couple.png` — the original, full-resolution photo. **Never committed**
-  (ignored in `.gitignore`).
-- `public/images/couple-640.jpg`, `couple-1280.jpg`, `couple-1672.jpg` — optimized copies used by
-  the app, **tracked and published** (publication approved). Re-encoded from the original, so they
-  carry no EXIF/GPS/XMP metadata. Source formats (PNG/HEIC/TIFF/RAW) in `public/images/` are ignored
-  as a safeguard.
+| Path | Shows |
+|---|---|
+| `/` | New visitors: the landing page. Returning visitors: redirected to `/budget` (no flash, no loop). |
+| `/welcome` | Always the landing page. Linked from the app footer and the account menu ("על מתחתנים בראש שקט"). |
+| `/budget` | The calculator (was `/` before; old `/#calculator` links are redirected here). |
+| `/tasks`, `/login`, `/signup`, `/reset-password`, `/update-password`, `/auth/callback`, `/account` | Unchanged. After login, e-mail verification and sign-out the app goes to `/budget`. |
 
-If the photos are missing, the app shows a decorative placeholder instead.
+"Returning" is decided synchronously from `localStorage` by `src/lib/visitMarker.js`, read-only
+towards existing data. It counts as returning only:
+- a saved session (`wedding-budget:auth`);
+- real budget data in any stored format (`wedding-budget:v4` / `v3` / `v2` / `v1`), or a non-empty task list.
+  Empty, corrupted or untouched-default documents do not count;
+- the additive marker `wedding-budget:visited` (`{ v: 1, at }`), written when the calculator or the
+  task planner is opened.
+
+Unrelated keys are ignored, and no existing key is ever rewritten or removed.
+
+Both entry options reuse what already exists:
+- **Sign-up / login:** the existing pages, including the "verify your e-mail" screen and its spam tip.
+- **Guest mode:** the same local storage as before.
+- **Moving guest data into an account:** the existing import dialog, which asks first, keeps a
+  restore point and offers "לא להעביר כלום".
+
+With accounts disabled, the landing page shows only the guest option.
+
+## Brand illustration (public artwork)
+
+The public site shows **no personal photos**. The former couple photos (`public/images/couple-*`)
+were removed on 2026-12-07.
+
+The public artwork is `src/components/BrandIllustration.jsx`. It appears in three places: the landing
+page, the guest calculator hero and the guest task header.
+- **Default artwork:** `src/assets/brand/brand-arch.svg`. This is the site's own composition: a
+  floral chuppah arch, wedding rings, sprigs and blossoms in the site palette. It was drawn for this
+  project from the site's existing decorative motifs (no third-party content, no people, no text).
+- **Licensed illustration (optional):** a file named
+  `src/assets/brand/wedding-illustration.{webp,avif,png,svg}` replaces the default automatically at
+  build time. Store it locally (never hotlink it), and sanitize an SVG first (no scripts,
+  `foreignObject`, event handlers or external references). Record its source, creator, license URL
+  and attribution terms here, then run `node scripts/build-og-image.mjs`.
+- **Loading:** assets are bundled by Vite (hashed, cached for a year). The intrinsic size is set, so
+  there is no layout shift. If the image fails to load, a decorative fallback is shown.
+
+Couples' own photos are unaffected: they stay in the private Supabase bucket `couple-photos`, shown
+only to the signed-in couple.
+
+## Social previews
+
+`index.html` carries static metadata. This is enough for an SPA on Vercel, since every page shares
+the same preview:
+- title, description, canonical URL;
+- Open Graph: `og:title`, `og:description`, `og:url`, and `og:image` with width, height, type and alt;
+- Twitter/X: `summary_large_image`.
+
+The image is `public/og-image.jpg` (1200×630). `scripts/build-og-image.mjs` composes it from the
+public artwork, the logo, the product name and the tagline. The script uses Playwright Chromium, with
+Google Fonts loaded when online.
+
+If the domain changes, update the absolute URLs (`og:url`, `og:image`, `twitter:image`, canonical).
+WhatsApp and Facebook cache previews: use the Facebook Sharing Debugger to refresh them after a deploy.
+
+`public/manifest.webmanifest` is minimal: name, `he` / `rtl`, colors and the existing `favicon.svg`.
+There is no service worker. This keeps the door open for a future PWA or Capacitor build.
 
 ## Deployment
 
