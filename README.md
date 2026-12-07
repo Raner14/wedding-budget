@@ -36,6 +36,7 @@ npm run lint
 npm run build       # production build to dist/
 npm run preview     # serve the production build (http://localhost:4173)
 npm run check:secrets  # fail if a secret could reach dist/ or a tracked file
+node scripts/brand/generate-wedding-couple.mjs  # regenerate the public illustration (SVG)
 node scripts/build-og-image.mjs  # regenerate public/og-image.jpg (social preview, 1200×630)
 
 # Local Supabase (Docker) — accounts development and security tests, never a cloud project
@@ -60,7 +61,7 @@ arrive in the local Mailpit inbox at http://127.0.0.1:54324.
 src/
   lib/          pure logic (no React): budget.js, validation.js, budgetState.js,
                 budgetStorage.js, taskState.js, taskStorage.js, safeStorage.js, format.js, visitMarker.js
-  assets/brand/ public artwork (brand-arch.svg; optional licensed wedding-illustration.*)
+  assets/brand/ public artwork (wedding-couple.svg; optional licensed wedding-illustration.*)
   components/   shared UI (Hero, BrandIllustration, SiteNav, SiteFooter, Icon, Botanicals, AnimatedMoney, UndoToast…)
     calculator/ calculator UI (EventDetailsForm, ExpensesList, PaymentField, BudgetSummary, WhatIfPanel…)
     tasks/      task planner UI (TaskComposer, TaskList, TaskItem, TaskProgress, TasksHeader)
@@ -233,9 +234,19 @@ were removed on 2026-12-07.
 
 The public artwork is `src/components/BrandIllustration.jsx`. It appears in three places: the landing
 page, the guest calculator hero and the guest task header.
-- **Default artwork:** `src/assets/brand/brand-arch.svg`. This is the site's own composition: a
-  floral chuppah arch, wedding rings, sprigs and blossoms in the site palette. It was drawn for this
-  project from the site's existing decorative motifs (no third-party content, no people, no text).
+- **Default artwork:** `src/assets/brand/wedding-couple.svg` (800×600, about 25 KB). It shows a
+  bride and groom holding hands under a floral chuppah, in the site palette.
+  - **Provenance:** an original illustration made for this project on 2026-12-07. It is generated
+    from SVG primitives by `scripts/brand/generate-wedding-couple.mjs`, which is the source of
+    truth: edit the script, then re-run it.
+  - It is not traced from or based on any existing artwork, stock image or third-party asset, so it
+    carries no third-party license or attribution requirement.
+  - The figures are stylized and faceless, so they depict no real person. The file has no text,
+    logos, fonts, scripts or external references.
+  - The file is written by the project's own script (no third-party code), so it needs no sanitizing.
+  - Downloading third-party candidates (Pixabay Content License, FreeSVG CC0) was not possible in the
+    working environment, so none is used.
+  - This is a provenance note, not a legal opinion.
 - **Licensed illustration (optional):** a file named
   `src/assets/brand/wedding-illustration.{webp,avif,png,svg}` replaces the default automatically at
   build time. Store it locally (never hotlink it), and sanitize an SVG first (no scripts,

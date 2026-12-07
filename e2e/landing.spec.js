@@ -28,7 +28,7 @@ test.describe('public landing page', () => {
     const art = page.getByTestId('brand-illustration').locator('img')
     await expect(art).toHaveJSProperty('complete', true)
     expect(await art.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0)
-    expect(await art.getAttribute('src')).not.toMatch(/couple/)
+    expect(await art.getAttribute('src')).not.toMatch(/\/images\/couple-/)
 
     await expectNoHorizontalOverflow(page, expect)
     await page.screenshot({ path: testInfo.outputPath('landing-top.png') })

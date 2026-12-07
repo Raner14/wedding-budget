@@ -3,8 +3,8 @@
  * Builds public/og-image.jpg — the 1200×630 social preview (WhatsApp, Facebook, X…).
  *
  * Composes the site's public artwork (the licensed illustration at
- * src/assets/brand/wedding-illustration.* when present, otherwise the site's own
- * src/assets/brand/brand-arch.svg) with the product name and tagline, and screenshots it with
+ * src/assets/brand/wedding-illustration.* when present, otherwise the site's own original
+ * illustration src/assets/brand/wedding-couple.svg) with the product name and tagline, and screenshots it with
  * Playwright's Chromium. No personal photos are involved.
  *
  *   node scripts/build-og-image.mjs            → public/og-image.jpg
@@ -21,7 +21,7 @@ const MIME = { '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/pn
 const licensed = ['webp', 'png', 'avif', 'svg']
   .map((ext) => resolve(root, `src/assets/brand/wedding-illustration.${ext}`))
   .find((file) => existsSync(file))
-const artFile = licensed ?? resolve(root, 'src/assets/brand/brand-arch.svg')
+const artFile = licensed ?? resolve(root, 'src/assets/brand/wedding-couple.svg')
 const art = `data:${MIME[extname(artFile)]};base64,${readFileSync(artFile).toString('base64')}`
 const favicon = readFileSync(resolve(root, 'public/favicon.svg'), 'utf8')
 
@@ -67,7 +67,7 @@ try {
   await page.evaluate(() => document.fonts.ready)
   const jpg = /\.jpe?g$/i.test(out)
   await page.screenshot({ path: out, type: jpg ? 'jpeg' : 'png', quality: jpg ? 86 : undefined })
-  console.log(`${out} — ${(statSync(out).size / 1024).toFixed(0)} KB, art: ${licensed ? 'licensed illustration' : 'brand arch'}`)
+  console.log(`${out} — ${(statSync(out).size / 1024).toFixed(0)} KB, art: ${licensed ? 'licensed illustration' : 'original bride-and-groom illustration'}`)
 } finally {
   await browser.close()
 }

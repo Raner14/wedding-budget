@@ -46,7 +46,7 @@ describe('Landing page — new visitors', () => {
 
   it('shows the public artwork, with no personal photo anywhere', () => {
     renderApp('/')
-    expect(screen.getByTestId('brand-illustration').querySelector('img').getAttribute('src')).not.toMatch(/couple/)
+    expect(screen.getByTestId('brand-illustration').querySelector('img').getAttribute('src')).not.toMatch(/\/images\/couple-/)
     expect(document.body.innerHTML).not.toMatch(/couple-\d|הזוג שמאחורי האתר|לקראת החתונה שלנו/)
   })
 

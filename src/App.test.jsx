@@ -21,7 +21,7 @@ describe('Hero', () => {
     expect(img.getAttribute('alt')).toBe('') // decorative
     expect(img.getAttribute('width')).toBe('800') // intrinsic size reserved: no layout shift
     expect(img.getAttribute('height')).toBe('600')
-    expect(img.getAttribute('src')).not.toMatch(/couple/)
+    expect(img.getAttribute('src')).not.toMatch(/\/images\/couple-/)
     expect(screen.queryByRole('img', { name: /הזוג שמאחורי האתר/ })).toBeNull()
     expect(screen.queryByText('נבנה באהבה, לקראת החתונה שלנו')).toBeNull()
   })
@@ -42,6 +42,12 @@ describe('Hero', () => {
       }
       view.unmount()
     }
+  })
+
+  it('the default artwork is the original, self-contained illustration (no scripts or external references)', () => {
+    const svg = readFileSync(resolve(cwd(), 'src/assets/brand/wedding-couple.svg'), 'utf8')
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 800 600"/)
+    expect(svg).not.toMatch(/<script|foreignObject|<image|href=|\son[a-z]+=|url\((?!#)|<text/i)
   })
 
   it('falls back to a decorative placeholder when the artwork cannot load', () => {
