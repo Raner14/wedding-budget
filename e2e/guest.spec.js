@@ -3,7 +3,7 @@ import { expectNoHorizontalOverflow } from './helpers.js'
 
 test.describe('guest mode', () => {
   test('calculator, precise sliders and persistence — RTL, no overflow', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/budget')
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
     await expect(page.getByRole('link', { name: 'כניסה לחשבון' })).toBeVisible()
     await expectNoHorizontalOverflow(page, expect)
@@ -40,7 +40,7 @@ test.describe('guest mode', () => {
     const problems = []
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
     page.on('pageerror', (e) => problems.push(e.message))
-    await page.goto('/')
+    await page.goto('/budget')
     await page.getByLabel('כמה אורחים מזמינים?').fill('200')
     await page.getByLabel('אחוז הגעה צפוי (%)').fill('100')
     await page.getByLabel('מחיר למנה (₪)').fill('350') // venue 70,000

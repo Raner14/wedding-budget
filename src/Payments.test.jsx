@@ -221,7 +221,7 @@ describe('payment tracking — accounts', () => {
       expenses: EXPENSES.map((e) => ({ ...e, paid: '' })),
     })
     runtime.signInDirectly('pay@example.test')
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     await user.type(await screen.findByRole('textbox', { name: 'שולם עד כה עבור צלם (₪)' }), '3000')
     await user.type(venuePaidField(), '20000')
     await waitFor(() => {

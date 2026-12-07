@@ -40,7 +40,7 @@ describe('Guest mode with accounts enabled', () => {
   it('works without signing in and saves only to this browser', async () => {
     const user = userEvent.setup()
     const { runtime } = setup()
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     expect(screen.getByRole('link', { name: 'כניסה לחשבון' })).toBeTruthy()
     await user.type(screen.getByLabelText('כמה אורחים מזמינים?'), '120')
     expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY)).event.invitedGuests).toBe('120')
@@ -82,7 +82,7 @@ describe('Sign in, personalization and cloud saving', () => {
   it('saves calculator edits to the account (debounced) and not to guest storage', async () => {
     const user = userEvent.setup()
     const { runtime, wid } = setup({ signedIn: true })
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     const invited = await screen.findByLabelText('כמה אורחים מזמינים?')
     await user.type(invited, '250')
     await waitFor(() => expect(runtime.cloud.row(wid, 'budget').data?.event.invitedGuests).toBe('250'), SAVE_WAIT)
@@ -101,7 +101,7 @@ describe('Sign in, personalization and cloud saving', () => {
   it('keeps edits made offline and saves them when the connection returns', async () => {
     const user = userEvent.setup()
     const { runtime, wid } = setup({ signedIn: true })
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     const invited = await screen.findByLabelText('כמה אורחים מזמינים?')
     runtime.setOffline(true)
     await user.type(invited, '99')
@@ -194,7 +194,7 @@ describe('Sign out', () => {
     const { runtime, wid } = setup({ signedIn: true })
     localStorage.setItem('wedding-budget:account:user-1:import-handled', '{"at":1}')
     runtime.cloud.write(wid, 'budget', withEvent({ invitedGuests: '500' }))
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     expect((await screen.findByLabelText('כמה אורחים מזמינים?')).value).toBe('500')
     await user.click(screen.getByRole('button', { name: /החשבון שלנו/ }))
     await user.click(screen.getByRole('menuitem', { name: 'יציאה' }))
@@ -206,7 +206,7 @@ describe('Sign out', () => {
   it('never discards unsaved changes: they stay on the device and are saved at the next sign-in', async () => {
     const user = userEvent.setup()
     const { runtime, wid } = setup({ signedIn: true })
-    const view = renderApp('/', { runtime })
+    const view = renderApp('/budget', { runtime })
     const invited = await screen.findByLabelText('כמה אורחים מזמינים?')
     runtime.setOffline(true)
     await user.type(invited, '42')
@@ -221,7 +221,7 @@ describe('Sign out', () => {
     view.unmount()
     runtime.setOffline(false)
     runtime.signInDirectly(EMAIL)
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     expect((await screen.findByLabelText('כמה אורחים מזמינים?')).value).toBe('42')
     await waitFor(() => expect(runtime.cloud.row(wid, 'budget').data?.event.invitedGuests).toBe('42'), SAVE_WAIT)
   })
@@ -231,7 +231,7 @@ describe('Sign out', () => {
     localStorage.setItem(accountCacheKey('user-1', 'budget'), JSON.stringify({ v: 1, doc: withEvent({ invitedGuests: '111' }), base: null, revision: 0, dirty: true }))
     runtime.addUser({ email: 'other@example.test', partner1: 'דנה', partner2: 'יואב' })
     runtime.signInDirectly('other@example.test')
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     expect((await screen.findByLabelText('כמה אורחים מזמינים?')).value).toBe('')
     expect(normalize(screen.getByRole('heading', { level: 1 }).textContent)).toContain('דנה ויואב')
   })
@@ -242,7 +242,7 @@ describe('Conflicts between devices', () => {
     const user = userEvent.setup()
     const { runtime, wid } = setup({ signedIn: true })
     runtime.cloud.write(wid, 'budget', withEvent({ mealPrice: '300' }))
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     const meal = await screen.findByLabelText('מחיר למנה (₪)')
     runtime.cloud.write(wid, 'budget', withEvent({ mealPrice: '320' })) // the other phone
     await user.clear(meal)
@@ -264,7 +264,7 @@ describe('Backup and restore (JSON)', () => {
   it('previews a backup file, asks for confirmation, restores, and can undo', async () => {
     const user = userEvent.setup()
     seedBudgetCurrent({ event: { invitedGuests: '10' } })
-    renderApp('/')
+    renderApp('/budget')
     await user.click(screen.getByRole('button', { name: 'גיבוי ושחזור' }))
     const dialog = await screen.findByRole('dialog', { name: 'גיבוי ושחזור' })
     const backup = { format: 'wedding-budget-backup', version: 1, exportedAt: '2026-11-01T10:00:00.000Z', budget: withEvent({ invitedGuests: '200' }), tasks: { version: 1, tasks: [{ id: 'x', title: 'הזמנות', done: true }] } }
@@ -289,7 +289,7 @@ describe('Backup and restore (JSON)', () => {
   it('rejects invalid files without touching the data', async () => {
     const user = userEvent.setup()
     seedBudgetCurrent({ event: { invitedGuests: '10' } })
-    renderApp('/')
+    renderApp('/budget')
     await user.click(screen.getByRole('button', { name: 'גיבוי ושחזור' }))
     const dialog = await screen.findByRole('dialog', { name: 'גיבוי ושחזור' })
     await user.upload(within(dialog).getByLabelText('בחירת קובץ גיבוי'), new File(['{"hello":1}'], 'x.json', { type: 'application/json' }))
@@ -302,7 +302,7 @@ describe('Backup and restore (JSON)', () => {
     const { runtime } = setup({ signedIn: true })
     let exported = null
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob) => { exported = blob; return 'blob:x' }, revokeObjectURL: () => {} }))
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     await screen.findByLabelText('כמה אורחים מזמינים?')
     await user.click(screen.getByRole('button', { name: 'גיבוי ושחזור' }))
     await user.click(await screen.findByRole('button', { name: 'הורדת קובץ גיבוי' }))
@@ -402,7 +402,7 @@ describe('Sign-up', () => {
   it('asks to choose the photo again when it cannot be restored after verification', async () => {
     const { runtime } = setup({ signedIn: true })
     localStorage.setItem('wedding-budget:pending-photo', JSON.stringify({ email: EMAIL, at: Date.now() }))
-    renderApp('/', { runtime })
+    renderApp('/budget', { runtime })
     expect(await screen.findByText(/לא הצלחנו לשחזר אותה בדפדפן הזה/)).toBeTruthy()
   })
 })

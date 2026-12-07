@@ -32,6 +32,31 @@ test('security headers: CSP limited to the production Supabase project', async (
   expect(res.headers()['x-frame-options']).toBe('DENY')
 })
 
+test('public landing page: both entry options, artwork, social preview — no personal photo', async ({ page, request }) => {
+  const problems = await watch(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('החתונה שלכם, הכל במקום אחד')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: /הרשמה \/ התחברות/ }).first()).toBeInViewport()
+  await expect(main.getByRole('link', { name: 'שימוש ללא חשבון' }).first()).toBeInViewport()
+  const art = page.getByTestId('brand-illustration').locator('img')
+  expect(await art.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await noOverflow(page)
+
+  const ogImage = await page.locator('meta[property="og:image"]').getAttribute('content')
+  expect(ogImage).toMatch(/^https:\/\/.+\/og-image\.jpg$/)
+  const image = await request.get(ogImage)
+  expect(image.headers()['content-type']).toContain('image/jpeg')
+  // The personal photos are gone: their old URLs no longer serve an image.
+  for (const old of ['/images/couple-1280.jpg', '/images/couple-640.webp']) {
+    expect((await request.get(old)).headers()['content-type'] ?? '').not.toContain('image/')
+  }
+  await main.getByRole('link', { name: 'שימוש ללא חשבון' }).first().click()
+  await expect(page).toHaveURL(/\/budget$/)
+  await expect(page.getByLabel('כמה אורחים מזמינים?')).toBeVisible()
+  expect(problems).toEqual([])
+})
+
 test('an existing guest budget and tasks from the previous version load unchanged', async ({ page }) => {
   const problems = await watch(page)
   await page.goto('/')
@@ -111,7 +136,7 @@ test('legacy v1 data is migrated and the v1 key kept', async ({ page }) => {
 
 test('guest calculator, precise sliders, tasks — RTL and mobile layout', async ({ page }) => {
   const problems = await watch(page)
-  await page.goto('/')
+  await page.goto('/budget')
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await page.getByLabel('כמה אורחים מזמינים?').fill('300')
   await page.getByLabel('מחיר למנה (₪)').fill('350')

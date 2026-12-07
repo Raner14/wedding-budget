@@ -17,7 +17,7 @@ test('a couple\'s full journey: sign-up with photo, verification, import, device
   const email = `e2e-${testInfo.project.name}-${Date.now()}@example.test`
 
   // ── A guest with existing data ──
-  await page.goto('/')
+  await page.goto('/budget')
   await page.getByLabel('כמה אורחים מזמינים?').fill('180')
   await page.goto('/tasks')
   await page.getByLabel('משימה חדשה').fill('לבחור צלם')
@@ -69,7 +69,7 @@ test('a couple\'s full journey: sign-up with photo, verification, import, device
   await expect(other.getByRole('dialog')).toHaveCount(0) // nothing to import there
   await other.goto('/tasks')
   await expect(other.getByText('לבחור צלם')).toBeVisible()
-  await other.goto('/')
+  await other.goto('/budget')
 
   // ── Same field changed on both devices → the user decides ──
   await other.getByLabel('מחיר למנה (₪)').fill('320')

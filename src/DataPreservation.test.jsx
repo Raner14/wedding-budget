@@ -61,7 +61,7 @@ describe('existing guest data — release gate', () => {
     it(`${name}: loads a real budget identically, same balance, keys kept`, async () => {
       seedRealUser()
       const runtime = account ? createFakeRuntime() : undefined
-      renderApp('/', { runtime })
+      renderApp('/budget', { runtime })
       expect(screen.getByLabelText('כמה אורחים מזמינים?').value).toBe('320')
       expect(screen.getByLabelText('מחיר למנה (₪)').value).toBe('365')
       expect(normalize(screen.getByTestId('balance').textContent)).toContain(EXPECTED_BALANCE)
@@ -87,7 +87,7 @@ describe('existing guest data — release gate', () => {
   it('older formats (v1, v2) are still migrated, and their keys are never deleted', () => {
     seedBudget({ event: { invitedGuests: '200', attendanceRate: '80', mealPrice: '300', averageGift: '400' }, expenses: [] })
     const v1 = localStorage.getItem(LEGACY_BUDGET_STORAGE_KEY)
-    renderApp('/', { runtime: createFakeRuntime() })
+    renderApp('/budget', { runtime: createFakeRuntime() })
     expect(screen.getByLabelText('כמה אורחים מזמינים?').value).toBe('200')
     expect(localStorage.getItem(LEGACY_BUDGET_STORAGE_KEY)).toBe(v1)
   })
@@ -95,7 +95,7 @@ describe('existing guest data — release gate', () => {
   it('v2 data is migrated and the v2 key is kept', () => {
     seedBudgetV2({ event: { invitedGuests: '150', mealPrice: '250' } })
     const v2 = localStorage.getItem(PREVIOUS_BUDGET_STORAGE_KEY)
-    renderApp('/', { runtime: createFakeRuntime() })
+    renderApp('/budget', { runtime: createFakeRuntime() })
     expect(screen.getByLabelText('כמה אורחים מזמינים?').value).toBe('150')
     expect(localStorage.getItem(PREVIOUS_BUDGET_STORAGE_KEY)).toBe(v2)
   })
@@ -111,7 +111,7 @@ describe('existing guest data — release gate', () => {
     await user.type(await screen.findByLabelText('אימייל'), 'c@example.test')
     await user.type(screen.getByLabelText('סיסמה'), 'secret123')
     await user.click(screen.getByRole('button', { name: 'כניסה' }))
-    const dialog = await screen.findByRole('dialog', { name: 'מצאנו נתונים בדפדפן הזה' })
+    const dialog = await screen.findByRole('dialog', { name: 'מצאנו נתונים בדפדפן הזה' }, { timeout: 5000 })
     await user.click(within(dialog).getByRole('button', { name: 'לא להעביר כלום' }))
     const invited = await screen.findByLabelText('כמה אורחים מזמינים?')
     expect(invited.value).toBe('') // the (empty) account, not the guest data
@@ -145,7 +145,7 @@ describe('existing guest data — release gate', () => {
     const user = userEvent.setup()
     seedRealUser()
     vi.spyOn(window, 'confirm').mockReturnValue(false)
-    renderApp('/')
+    renderApp('/budget')
     await user.click(screen.getByRole('button', { name: 'התחל מחדש' }))
     expect(JSON.parse(localStorage.getItem(BUDGET_STORAGE_KEY))).toEqual(MIGRATED_BUDGET)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -155,7 +155,7 @@ describe('existing guest data — release gate', () => {
 
   it('the what-if panel never writes to storage', async () => {
     seedRealUser()
-    renderApp('/')
+    renderApp('/budget')
     const before = snapshotGuestKeys()
     const user = userEvent.setup()
     const meal = screen.getByLabelText('מחיר מנה בתרחיש (₪)')

@@ -10,8 +10,8 @@ const nav = () => within(screen.getByRole('navigation', { name: 'ניווט רא
 const h1 = () => screen.getByRole('heading', { level: 1 })
 
 describe('Navigation', () => {
-  it('shows the calculator at "/" and marks it as the current page', () => {
-    renderApp('/')
+  it('shows the calculator at "/budget" and marks it as the current page', () => {
+    renderApp('/budget')
     expect(h1().textContent).toBe('מתחתנים בראש שקט')
     expect(nav().getByRole('link', { name: 'מחשבון חתונה' }).getAttribute('aria-current')).toBe('page')
     expect(nav().getByRole('link', { name: 'המשימות שלנו' }).getAttribute('aria-current')).toBeNull()
@@ -28,13 +28,13 @@ describe('Navigation', () => {
   it('shows a friendly page for unknown URLs', () => {
     renderApp('/no-such-page')
     expect(h1().textContent).toBe('הדף הזה לא נמצא')
-    expect(screen.getByRole('link', { name: 'למחשבון החתונה' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'למחשבון החתונה' }).getAttribute('href')).toBe('/budget')
     expect(document.title).toContain('הדף לא נמצא')
   })
 
   it('switches pages without reloading and moves focus to the new heading', async () => {
     const user = userEvent.setup()
-    renderApp('/')
+    renderApp('/budget')
     await user.click(nav().getByRole('link', { name: 'המשימות שלנו' }))
     expect(h1().textContent).toContain('המשימות שלנו')
     expect(document.activeElement).toBe(h1())
@@ -48,7 +48,7 @@ describe('Navigation', () => {
   it('keeps the calculator data when navigating away and back', async () => {
     const user = userEvent.setup()
     seedBudget(SAMPLES.profit)
-    renderApp('/')
+    renderApp('/budget')
     const gift = screen.getByLabelText('מתנה ממוצעת לאורח מגיע (₪)')
     await user.clear(gift)
     await user.type(gift, '520')
@@ -66,14 +66,14 @@ describe('Navigation', () => {
 
   it('supports the browser back and forward buttons', async () => {
     const user = userEvent.setup()
-    window.history.replaceState(null, '', '/')
+    window.history.replaceState(null, '', '/budget')
     render(<BrowserRouter><App /></BrowserRouter>)
     await user.click(nav().getByRole('link', { name: 'המשימות שלנו' }))
     expect(window.location.pathname).toBe('/tasks')
 
     act(() => window.history.back())
     await waitFor(() => expect(h1().textContent).toBe('מתחתנים בראש שקט'))
-    expect(window.location.pathname).toBe('/')
+    expect(window.location.pathname).toBe('/budget')
 
     act(() => window.history.forward())
     await waitFor(() => expect(h1().textContent).toContain('המשימות שלנו'))
