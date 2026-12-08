@@ -294,6 +294,41 @@ There is no service worker. This keeps the door open for a future PWA or Capacit
 - **Keep the texts accurate.** When adding a provider (e.g. custom SMTP, analytics), a new data field,
   or backups, update `/privacy` and `docs/privacy/README.md` in the same change.
 
+## Install to home screen (PWA phase 1, no service worker)
+
+The site can be added to the home screen and opens in its own window. It is **installation only**: there
+is no service worker, no caching and no offline mode, so loading, deployment and data behave exactly as
+in the browser.
+
+- **Manifest:** `public/manifest.webmanifest`: `display: standalone`, `id`, `start_url` and `scope` `/`.
+  `/` still runs the existing landing/calculator choice from localStorage. Icons: `public/icons/icon-192.png`,
+  `icon-512.png`, `icon-maskable-512.png` and `public/favicon.svg`.
+- **iOS:** `public/apple-touch-icon.png` (180×180, full-bleed) and `apple-mobile-web-app-title` in `index.html`.
+- **Icons are generated** from `public/favicon.svg`: `node scripts/brand/build-app-icons.mjs`.
+- **Install help:** the footer button "הוספה למסך הבית" opens `src/components/InstallDialog.jsx`, with
+  Android/iPhone steps and data guidance. It is hidden inside the installed app. Chrome's
+  `beforeinstallprompt` is remembered by `src/lib/installPrompt.js` but never suppressed. It is only used
+  when the user clicks "התקנה", and the manual steps are always shown.
+- **Data:** nothing is migrated, copied or cleared.
+  - **iOS:** a home-screen app has storage separate from Safari. Guests move data with "גיבוי ושחזור":
+    download the file in Safari, then restore it in the app. Accounts just sign in.
+  - **Auth links on iOS:** e-mail links open in Safari. Sign-up confirmation still confirms the address,
+    then the user signs in in the app. A password-reset link requested *from the app* fails in Safari,
+    because the PKCE verifier (a `wedding-budget:auth-…code-verifier` localStorage key) is in the app's storage. Request the
+    reset from Safari instead. The dialog says this. Auth logic is unchanged.
+- **Tests:** `src/pwa.test.js`, `src/Install.test.jsx`, `e2e/pwa.spec.js`. The e2e tests check
+  Chromium installability via CDP and that no service worker is registered. A real iPhone/Android
+  install must be checked by hand.
+
+**Rollback:** `git revert` the PWA commits, or manually:
+1. Set `display` back to `browser` and remove the PNG icons from the manifest.
+2. Remove `public/icons/`, `public/apple-touch-icon.png` and the two iOS lines in `index.html`.
+3. Remove the footer button, `InstallDialog.*`, `installPrompt.js`, and its call in `src/main.jsx`.
+
+The normal site is unaffected, and there is no user data to clean up. Icons that users already added
+stay on their home screens until they remove them, and keep opening the website. There is no automatic
+uninstall.
+
 ## Deployment
 
 `vercel.json` rewrites every path to `index.html` so direct URLs such as `/tasks` work.
