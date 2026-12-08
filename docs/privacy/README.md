@@ -31,13 +31,13 @@ All shared facts (controller, contact e-mail, effective date, Supabase region) c
 | Account deletion | Removes every file in the wedding's photo folder, then `delete_my_account` (cascade: wedding, members, documents incl. `backup_data`, auth user), then this browser's `account:<uid>:*` caches | Code: `src/account/runtime.js`, `src/account/AccountProvider.jsx` |
 | Server backup copy | `backup_data`: one previous version, kept on every import into the account and every restore from a backup file | Code: migration, `save_wedding_document` |
 | Photos | Re-encoded in the browser without EXIF/GPS. Private bucket. Signed URLs valid 1 hour. The sign-up photo waits in IndexedDB until the first sign-in and is not uploaded after 7 days | Code: `src/account/photo.js`, `runtime.js`, `pendingPhoto.js` |
+| E-mail delivery | Supabase Auth sends system e-mail (sign-up confirmation, password reset, e-mail change) through Custom SMTP at `smtp.gmail.com` (Google Gmail). Google receives the recipient's address, the message and the delivery metadata. Separate from Google Fonts | Operator, Supabase Auth SMTP settings (2026-12-08) |
 | Analytics, ads, trackers, cookies | None | Code search; CSP allows only self, Supabase and Google Fonts |
 
 ## Still unverified
 
 - **Supabase Auth audit logs.** Supabase may keep sign-in audit records, which can include IP addresses. How long they are kept, and whether they are removed on account deletion, is not verified. The policy only says provider logs may remain "according to their policies".
 - **Financial data.** Budgets and payments may count as "פעילותו הפיננסית" (special sensitivity, section 3). This affects security-level and officer questions, not the registration thresholds. Needs legal review.
-- **E-mail sending.** If a custom SMTP provider is configured in Supabase, that provider also receives recipients' addresses. It must then be added to `/privacy`. The current text says Supabase sends system e-mail.
 - **Google Fonts.** Google's own statement on what it logs for the Fonts API could not be retrieved automatically. The policy states only the technical fact that the browser sends requests to Google.
 
 ## Operating procedures

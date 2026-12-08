@@ -60,7 +60,12 @@ describe('Privacy policy content', () => {
       'עותק גיבוי אחד', 'אנחנו לא שומרים גיבויים נוספים משלנו', 'גיבויים פנימיים ורישומים טכניים', 'ייתכן שהמידע לא יימחק מהם מיד', // retention, no absolutes
       'לעיין במידע', 'לתקן', 'למחוק', 'אם אין לכם יותר גישה לחשבון', // rights + the route for locked-out users
       'בלי פרטי המצלמה ובלי מיקום', 'קישור זמני שתוקפו עד שעה', // the private photo
+      'Google Gmail', 'שרת הדואר של Gmail', 'כתובת המייל של הנמען', 'נפרד מ־Google Fonts', // e-mail delivery (Custom SMTP)
     ]) expect(t).toContain(fact)
+    // Gmail SMTP and Google Fonts are listed as two separate providers.
+    const items = [...document.querySelectorAll('.legal-doc li')].map((li) => li.textContent)
+    expect(items.filter((x) => x.startsWith('Google Gmail'))).toHaveLength(1)
+    expect(items.filter((x) => x.startsWith('Google Fonts'))).toHaveLength(1)
     // No promises the site cannot keep.
     expect(t).not.toMatch(/מאובטח לחלוטין|מובטח ש|לעולם לא ידלוף|100%/)
     expect(t).toContain('אנחנו לא יכולים להבטיח')
@@ -70,10 +75,11 @@ describe('Privacy policy content', () => {
     renderApp('/privacy')
     await screen.findByRole('heading', { level: 1, name: 'מדיניות הפרטיות' })
     for (const name of ['מדיניות הפרטיות של Supabase', 'מדיניות הפרטיות של Vercel', 'מדיניות הפרטיות של Google']) {
-      const link = screen.getByRole('link', { name })
-      expect(link.getAttribute('href')).toMatch(/^https:\/\//)
-      expect(link.getAttribute('target')).toBe('_blank')
-      expect(link.getAttribute('rel')).toContain('noreferrer')
+      for (const link of screen.getAllByRole('link', { name })) {
+        expect(link.getAttribute('href')).toMatch(/^https:\/\//)
+        expect(link.getAttribute('target')).toBe('_blank')
+        expect(link.getAttribute('rel')).toContain('noreferrer')
+      }
     }
   })
 })
@@ -131,6 +137,7 @@ describe('Sign-up privacy notice (section 11)', () => {
     expect(t).toContain(`האחראי על המידע הוא ${LEGAL.controller}`) // controller
     expect(within(notice).getByRole('link', { name: LEGAL.contactEmail }).getAttribute('href')).toBe(`mailto:${LEGAL.contactEmail}`)
     expect(t).toContain('Supabase, בשרתים באירלנד') // who receives it and why
+    expect(t).toContain('מיילי המערכת נשלחים דרך Google Gmail')
     expect(t).toContain('זכות לעיין במידע ולבקש לתקן אותו') // rights (sections 13–14)
     expect(within(notice).getByRole('link', { name: 'מדיניות הפרטיות' }).getAttribute('href')).toBe('/privacy')
     expect(within(notice).getByRole('link', { name: 'תנאי השימוש' }).getAttribute('href')).toBe('/terms')

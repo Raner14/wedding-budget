@@ -79,9 +79,14 @@ export default function PrivacyPage() {
           <p>כדי להפעיל את האתר אנחנו נעזרים בספקי תשתית. הם מעבדים מידע עבורנו לפי התנאים ומדיניות הפרטיות שלהם:</p>
           <ul>
             <li>
-              <strong>Supabase</strong>: מערכת ההתחברות, מסד הנתונים, אחסון התמונות ושליחת מיילי המערכת (אימות ואיפוס סיסמה).
+              <strong>Supabase</strong>: מערכת ההתחברות, מסד הנתונים ואחסון התמונות.
               מסד הנתונים והתמונות נשמרים באזור {LEGAL.supabaseRegion}. רישומים טכניים מסוימים של Supabase עשויים להיות מעובדים גם במדינות אחרות.{' '}
               <a href="https://supabase.com/privacy" rel="noreferrer" target="_blank">מדיניות הפרטיות של Supabase</a>
+            </li>
+            <li>
+              <strong>Google Gmail</strong>: מיילי המערכת (אימות החשבון, איפוס סיסמה ושינוי כתובת) נשלחים מ־Supabase דרך שרת הדואר של Gmail.
+              לכן Google מקבלת את כתובת המייל של הנמען, את תוכן המייל ואת הפרטים הטכניים שנדרשים לשליחתו. השירות הזה נפרד מ־Google Fonts שמופיע למטה.{' '}
+              <a href="https://policies.google.com/privacy" rel="noreferrer" target="_blank">מדיניות הפרטיות של Google</a>
             </li>
             <li>
               <strong>Vercel</strong>: אירוח האתר. כמו כל שרת אינטרנט, Vercel מקבלת את כתובת ה־IP ופרטים טכניים על הדפדפן בכל כניסה לאתר,
