@@ -61,6 +61,7 @@ describe('Privacy policy content', () => {
       'לעיין במידע', 'לתקן', 'למחוק', 'אם אין לכם יותר גישה לחשבון', // rights + the route for locked-out users
       'בלי פרטי המצלמה ובלי מיקום', 'קישור זמני שתוקפו עד שעה', // the private photo
       'Google Gmail', 'שרת הדואר של Gmail', 'כתובת המייל של הנמען', 'נפרד מ־Google Fonts', // e-mail delivery (Custom SMTP)
+      'עשויים להישמר בתיבת הדואר של חשבון ה־Gmail', 'הם לא נמחקים אוטומטית כשמוחקים את החשבון', // copies in the Sent folder
     ]) expect(t).toContain(fact)
     // Gmail SMTP and Google Fonts are listed as two separate providers.
     const items = [...document.querySelectorAll('.legal-doc li')].map((li) => li.textContent)

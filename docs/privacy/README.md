@@ -32,6 +32,7 @@ All shared facts (controller, contact e-mail, effective date, Supabase region) c
 | Server backup copy | `backup_data`: one previous version, kept on every import into the account and every restore from a backup file | Code: migration, `save_wedding_document` |
 | Photos | Re-encoded in the browser without EXIF/GPS. Private bucket. Signed URLs valid 1 hour. The sign-up photo waits in IndexedDB until the first sign-in and is not uploaded after 7 days | Code: `src/account/photo.js`, `runtime.js`, `pendingPhoto.js` |
 | E-mail delivery | Supabase Auth sends system e-mail (sign-up confirmation, password reset, e-mail change) through Custom SMTP at `smtp.gmail.com` (Google Gmail). Google receives the recipient's address, the message and the delivery metadata. Separate from Google Fonts | Operator, Supabase Auth SMTP settings (2026-12-08) |
+| Copies of system e-mail | A copy of each message (recipient address, content incl. the verification link) is kept in the sending Gmail account's Sent folder. Not removed by account deletion; removed only manually, on request or under the operator's own routine | Operator saw a sign-up verification e-mail in Sent (2026-12-08) |
 | Analytics, ads, trackers, cookies | None | Code search; CSP allows only self, Supabase and Google Fonts |
 
 ## Still unverified
