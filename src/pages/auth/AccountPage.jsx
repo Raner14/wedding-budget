@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import Icon from '../../components/Icon.jsx'
 import BackupButton from '../../account/BackupButton.jsx'
 import PhotoPicker from '../../account/PhotoPicker.jsx'
 import SaveStatus from '../../account/SaveStatus.jsx'
 import { authErrorMessage, validateEmail } from '../../account/authErrors.js'
 import { cleanName, coupleNames, MAX_NAME_LENGTH } from '../../account/coupleName.js'
+import { LEGAL, PRIVACY_PATH } from '../../legal/legalInfo.js'
 import AuthLayout from './AuthLayout.jsx'
 import TextField from './TextField.jsx'
 import { useAuthRuntime } from './useAuthRuntime.js'
@@ -34,6 +35,7 @@ function AccountSettings({ account }) {
         <p>הורדת כל הנתונים כקובץ, או שחזור מקובץ גיבוי.</p>
         <BackupButton />
       </section>
+      <PrivacySection />
       <SignOutSection account={account} onDone={() => navigate('/budget')} />
       <DeleteSection account={account} onDone={() => navigate('/budget', { replace: true })} />
     </AuthLayout>
@@ -101,7 +103,7 @@ function PhotoSection({ account }) {
   return (
     <section className="auth-section">
       <h2>התמונה שלנו</h2>
-      <p>התמונה פרטית: רק מי שמחובר לחשבון שלכם רואה אותה.</p>
+      <p>התמונה פרטית: רק מי שמחובר לחשבון שלכם רואה אותה. העלאתה היא רשות, ואפשר להסיר אותה בכל עת. <Link to={PRIVACY_PATH}>פרטים במדיניות הפרטיות</Link>.</p>
       <PhotoPicker value={photo} onChange={setPhoto} currentUrl={account.photoUrl} disabled={state === 'saving'} />
       <div className="modal-actions">
         {photo && <button type="button" className="btn btn-gold" disabled={state === 'saving'} onClick={upload}>{state === 'saving' ? 'מעלים…' : 'שמירת התמונה'}</button>}
@@ -169,6 +171,19 @@ function LoginSection({ account }) {
   )
 }
 
+function PrivacySection() {
+  return (
+    <section className="auth-section">
+      <h2>הפרטיות שלכם</h2>
+      <p>
+        כאן אפשר לצפות בפרטים, לתקן אותם, להוריד את כל הנתונים ולמחוק את החשבון. לבקשות נוספות, או אם אין לכם גישה לחשבון,
+        כתבו ל־<a href={`mailto:${LEGAL.contactEmail}`}><bdi dir="ltr">{LEGAL.contactEmail}</bdi></a>.{' '}
+        <Link to={PRIVACY_PATH}>מדיניות הפרטיות</Link>
+      </p>
+    </section>
+  )
+}
+
 function SignOutSection({ account, onDone }) {
   const [unsaved, setUnsaved] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -226,7 +241,10 @@ function DeleteSection({ account, onDone }) {
   return (
     <section className="auth-section is-danger">
       <h2>מחיקת החשבון</h2>
-      <p>מוחק לצמיתות את החשבון, התקציב, המשימות והתמונה מהשרת. כדאי להוריד קודם קובץ גיבוי.</p>
+      <p>
+        מוחק לצמיתות את החשבון, התקציב, המשימות והתמונה מהשרת. אי אפשר לבטל את המחיקה, ולכן כדאי להוריד קודם קובץ גיבוי.
+        העותקים שנשמרו בדפדפן הזה עבור החשבון יימחקו גם הם. קבצי גיבוי שהורדתם נשארים אצלכם.
+      </p>
       {open ? (
         <div className="auth-form">
           <TextField label={`כדי לאשר, כתבו „${DELETE_WORD}”`} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />

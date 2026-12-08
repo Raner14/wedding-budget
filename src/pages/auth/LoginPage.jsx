@@ -62,6 +62,7 @@ export default function LoginPage() {
         <Link to="/reset-password">שכחתם את הסיסמה?</Link>
         <span>עוד אין לכם חשבון? <Link to="/signup">ליצירת חשבון</Link></span>
         <Link to="/budget">להמשיך בלי חשבון</Link>
+        <Link to="/privacy">מדיניות הפרטיות</Link>
       </div>
     </AuthLayout>
   )

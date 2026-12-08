@@ -44,7 +44,7 @@ export default function ResetPasswordPage() {
           <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>{busy ? 'שולחים…' : 'שליחת קישור'}</button>
         </form>
       )}
-      <div className="auth-links"><Link to="/login">חזרה לכניסה</Link></div>
+      <div className="auth-links"><Link to="/login">חזרה לכניסה</Link><Link to="/privacy">מדיניות הפרטיות</Link></div>
     </AuthLayout>
   )
 }

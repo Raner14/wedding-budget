@@ -5,6 +5,7 @@ import { cleanName, MAX_NAME_LENGTH } from '../../account/coupleName.js'
 import { clearPendingPhoto, savePendingPhoto } from '../../account/pendingPhoto.js'
 import PhotoPicker from '../../account/PhotoPicker.jsx'
 import Icon from '../../components/Icon.jsx'
+import PrivacyNotice from '../legal/PrivacyNotice.jsx'
 import AuthLayout from './AuthLayout.jsx'
 import TextField from './TextField.jsx'
 import { useAuthRuntime } from './useAuthRuntime.js'
@@ -137,6 +138,7 @@ export default function SignupPage() {
           <legend>תמונה של הזוג (לא חובה)</legend>
           <PhotoPicker value={photo} onChange={setPhoto} disabled={busy} />
         </fieldset>
+        <PrivacyNotice />
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>{busy ? 'יוצרים את החשבון…' : 'יצירת חשבון'}</button>
       </form>
