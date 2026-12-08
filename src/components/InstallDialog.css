@@ -1,0 +1,6 @@
+/* Install-help dialog: reuses the modal sections; only list and inline-icon spacing are added. */
+.install-data ol { margin: 6px 0 8px; padding-inline-start: 20px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.install-data ol li + li { margin-top: 4px; }
+.install-section p + p { margin-top: 8px; }
+.install-prompt { margin: 4px 0 10px; }
+.install-section .install-inline-icon { display: inline-block; width: 15px; height: 15px; margin: 0 2px; vertical-align: -2px; }

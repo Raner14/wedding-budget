@@ -7,8 +7,11 @@ import './styles/components.css'
 import App from './App.jsx'
 import { canAnimateEntrances } from './components/motion.js'
 import { loadFonts } from './fonts.js'
+import { listenForInstallPrompt } from './lib/installPrompt.js'
 
 loadFonts()
+// Remembers Chrome's install prompt (without suppressing it) for the optional install help.
+listenForInstallPrompt()
 
 // Entrance animations hide content until it scrolls into view — only enable
 // them when the browser supports them and the user has not asked for reduced motion.
