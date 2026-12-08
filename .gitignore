@@ -40,3 +40,6 @@ public/images/*.raw
 test-results/
 playwright-report/
 e2e/.auth/
+
+# Local-only operating documents (security procedures etc.) — never published
+private/

@@ -276,6 +276,24 @@ WhatsApp and Facebook cache previews: use the Facebook Sharing Debugger to refre
 `public/manifest.webmanifest` is minimal: name, `he` / `rtl`, colors and the existing `favicon.svg`.
 There is no service worker. This keeps the door open for a future PWA or Capacitor build.
 
+## Privacy & legal
+
+- Public pages: `/privacy` (privacy policy) and `/terms` (terms of use), in plain Hebrew. Both are
+  lazy-loaded, available with or without accounts, and linked from the site footer, login and reset pages.
+- **Section 11 notice:** `src/pages/legal/PrivacyNotice.jsx`, shown in the sign-up form above the submit
+  button. It states the purpose, whether supplying data is mandatory and the consequence of not
+  supplying it, the controller and contact, who receives the data, and the user's rights. It is a
+  notice, not a consent checkbox, because there is no marketing or profiling.
+- **Account page:** a "הפרטיות שלכם" section with the contact route for locked-out users. The deletion
+  text explains that deletion is irreversible and what remains.
+- **Shared facts:** controller, contact, effective date and Supabase region (eu-west-1) all live in
+  `src/legal/legalInfo.js`. `src/Legal.test.jsx` fails on placeholders.
+- **Verification:** `docs/privacy/README.md` lists every factual statement and how it was verified.
+  Operating procedures (security, requests, incidents) are kept out of the public repository, in the
+  git-ignored `private/` folder. None of these texts are legal advice or a guarantee of compliance.
+- **Keep the texts accurate.** When adding a provider (e.g. custom SMTP, analytics), a new data field,
+  or backups, update `/privacy` and `docs/privacy/README.md` in the same change.
+
 ## Deployment
 
 `vercel.json` rewrites every path to `index.html` so direct URLs such as `/tasks` work.
