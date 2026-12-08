@@ -18,6 +18,9 @@ const UpdatePasswordPage = lazy(() => import('./pages/auth/UpdatePasswordPage.js
 const AuthCallbackPage = lazy(() => import('./pages/auth/AuthCallbackPage.jsx'))
 const AccountPage = lazy(() => import('./pages/auth/AccountPage.jsx'))
 const AccountOverlays = lazy(() => import('./account/AccountOverlays.jsx'))
+// Legal pages: public, available with or without accounts, loaded only when visited.
+const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage.jsx'))
+const TermsPage = lazy(() => import('./pages/legal/TermsPage.jsx'))
 
 const SITE_NAME = 'מתחתנים בראש שקט'
 const LANDING_TITLE = `${SITE_NAME} · החתונה שלכם, הכל במקום אחד`
@@ -32,6 +35,8 @@ const TITLES = {
   '/update-password': `סיסמה חדשה · ${SITE_NAME}`,
   '/auth/callback': `אימות · ${SITE_NAME}`,
   '/account': `החשבון שלנו · ${SITE_NAME}`,
+  '/privacy': `מדיניות הפרטיות · ${SITE_NAME}`,
+  '/terms': `תנאי השימוש · ${SITE_NAME}`,
 }
 
 /**
@@ -94,6 +99,8 @@ function AppRoutes() {
         <Route path="/welcome" element={<LandingPage />} />
         <Route path="/budget" element={<CalculatorPage />} />
         <Route path="/tasks" element={<TasksPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         {enabled && ACCOUNT_ROUTES.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

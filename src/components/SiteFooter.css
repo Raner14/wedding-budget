@@ -6,3 +6,6 @@
 .footer-sign svg { width: 16px; height: 16px; color: var(--rose-500); }
 .storage-warning { max-width: 440px; margin-inline: auto; text-align: start; }
 .footer-about a { color: var(--rose-600); font-weight: 500; text-underline-offset: 3px; }
+.footer-legal { font-size: 12.5px; }
+.footer-legal a { color: var(--muted); text-underline-offset: 3px; }
+.footer-legal a:hover { color: var(--rose-600); }
