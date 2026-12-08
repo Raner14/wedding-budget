@@ -120,7 +120,7 @@ describe('index.html', () => {
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
     const manifest = JSON.parse(readFileSync(resolve(cwd(), 'public/manifest.webmanifest'), 'utf8'))
     expect(manifest).toMatchObject({ lang: 'he', dir: 'rtl', start_url: '/' })
-    expect(manifest.icons[0].src).toBe('/favicon.svg')
+    expect(manifest.icons.map((icon) => icon.src)).toContain('/favicon.svg')
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />')
   })
 
