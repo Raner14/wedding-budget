@@ -3,8 +3,9 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './test/renderApp.jsx'
 import { SAMPLES, seedBudgetV3 } from './test/helpers.js'
+import { createFakeRuntime } from './test/fakeRuntime.js'
 import {
-  canPromptInstall, isStandalone, listenForInstallPrompt, promptInstall, resetInstallPromptForTests,
+  canPromptInstall, isIosHomeScreenApp, isStandalone, listenForInstallPrompt, promptInstall, resetInstallPromptForTests,
 } from './lib/installPrompt.js'
 
 const dump = () => Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).map((k) => [k, localStorage.getItem(k)]))
@@ -110,5 +111,40 @@ describe('installPrompt helpers', () => {
     expect(isStandalone({ navigator: { standalone: true } })).toBe(true)
     expect(isStandalone({ navigator: {}, matchMedia: () => ({ matches: false }) })).toBe(false)
     expect(isStandalone(undefined)).toBe(false)
+  })
+})
+
+describe('password reset inside the iPhone home-screen app', () => {
+  const setStandalone = (value) => Object.defineProperty(window.navigator, 'standalone', { value, configurable: true })
+  afterEach(() => { delete window.navigator.standalone })
+
+  it('explains, in the reset flow itself, to request the link from Safari — and the request still works as before', async () => {
+    setStandalone(true)
+    expect(isIosHomeScreenApp(window)).toBe(true)
+    const runtime = createFakeRuntime()
+    const user = userEvent.setup()
+    renderApp('/reset-password', { runtime })
+    const note = await screen.findByTestId('ios-app-reset-note')
+    const t = note.textContent.replace(/\s+/g, ' ')
+    for (const fact of ['מהאייקון במסך הבית של האייפון', 'הקישור לאיפוס נפתח ב־Safari', 'עלול לא לעבוד', 'בקשו את הקישור משם', 'חזרו לכאן והיכנסו עם הסיסמה החדשה']) {
+      expect(t).toContain(fact)
+    }
+    expect(t).toContain(window.location.host)
+    await user.type(screen.getByLabelText('אימייל'), 'couple@example.com')
+    await user.click(screen.getByRole('button', { name: 'שליחת קישור' }))
+    expect(await screen.findByRole('status')).toBeTruthy()
+    expect(screen.getByTestId('ios-app-reset-note')).toBeTruthy() // still shown after sending
+  })
+
+  it('is not shown in a browser tab, on Android, or in other standalone apps', async () => {
+    for (const value of [undefined, false]) {
+      if (value === undefined) delete window.navigator.standalone
+      else setStandalone(value)
+      const view = renderApp('/reset-password', { runtime: createFakeRuntime() })
+      await screen.findByRole('button', { name: 'שליחת קישור' })
+      expect(screen.queryByTestId('ios-app-reset-note')).toBeNull()
+      view.unmount()
+    }
+    expect(isIosHomeScreenApp({ navigator: {}, matchMedia: () => ({ matches: true }) })).toBe(false)
   })
 })

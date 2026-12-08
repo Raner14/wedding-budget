@@ -83,6 +83,17 @@ test.describe('home-screen installation (no service worker)', () => {
       await expect(page.getByRole('dialog')).toContainText('כפתור השיתוף')
       await expectNoHorizontalOverflow(page, expect)
       await page.screenshot({ path: testInfo.outputPath('install-dialog-iphone.png') })
+
+      // Inside the home-screen app (navigator.standalone), the reset page explains the Safari/PKCE limit.
+      const app = await context.newPage()
+      await app.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+      await app.goto('/reset-password')
+      await expect(app.getByTestId('ios-app-reset-note')).toContainText('בקשו את הקישור משם')
+      await expectNoHorizontalOverflow(app, expect)
+      await app.screenshot({ path: testInfo.outputPath('reset-iphone-app.png') })
+      await page.goto('/reset-password') // a normal Safari tab: no note
+      await expect(page.getByRole('button', { name: 'שליחת קישור' })).toBeVisible()
+      await expect(page.getByTestId('ios-app-reset-note')).toHaveCount(0)
     } finally {
       await browser?.close()
     }

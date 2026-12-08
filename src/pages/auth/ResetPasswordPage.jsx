@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { authErrorMessage, NETWORK_MESSAGE, validateEmail } from '../../account/authErrors.js'
+import Icon from '../../components/Icon.jsx'
+import { isIosHomeScreenApp } from '../../lib/installPrompt.js'
 import AuthLayout from './AuthLayout.jsx'
 import TextField from './TextField.jsx'
 import { useAuthRuntime } from './useAuthRuntime.js'
@@ -12,6 +14,7 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  const [iosApp] = useState(() => isIosHomeScreenApp())
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -35,6 +38,16 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthLayout kicker="שחזור סיסמה" title="שכחתם את הסיסמה?" intro="נשלח קישור לבחירת סיסמה חדשה.">
+      {iosApp && (
+        <div className="alert alert-info alert-first auth-note" data-testid="ios-app-reset-note">
+          <Icon name="info" strokeWidth={2} />
+          <p>
+            פתחתם את האתר מהאייקון במסך הבית של האייפון. הקישור לאיפוס נפתח ב־Safari, ושם קישור שביקשתם מכאן עלול לא לעבוד.
+            לכן פתחו את האתר ב־Safari (<bdi dir="ltr">{globalThis.location?.host}</bdi>), בקשו את הקישור משם ובחרו סיסמה חדשה.
+            אחר כך חזרו לכאן והיכנסו עם הסיסמה החדשה.
+          </p>
+        </div>
+      )}
       {sent ? (
         <p className="form-success" role="status">אם יש חשבון לכתובת הזו, שלחנו אליה קישור לבחירת סיסמה חדשה.</p>
       ) : (

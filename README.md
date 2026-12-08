@@ -315,7 +315,8 @@ in the browser.
   - **Auth links on iOS:** e-mail links open in Safari. Sign-up confirmation still confirms the address,
     then the user signs in in the app. A password-reset link requested *from the app* fails in Safari,
     because the PKCE verifier (a `wedding-budget:auth-…code-verifier` localStorage key) is in the app's storage. Request the
-    reset from Safari instead. The dialog says this. Auth logic is unchanged.
+    reset from Safari instead. The install dialog says this, and so does `/reset-password` when it runs inside the iOS
+    home-screen app (`navigator.standalone`; `isIosHomeScreenApp()`). Auth logic is unchanged.
 - **Tests:** `src/pwa.test.js`, `src/Install.test.jsx`, `e2e/pwa.spec.js`. The e2e tests check
   Chromium installability via CDP and that no service worker is registered. A real iPhone/Android
   install must be checked by hand.

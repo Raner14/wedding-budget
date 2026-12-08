@@ -71,6 +71,15 @@ export function isStandalone(win = globalThis.window) {
   }
 }
 
+/**
+ * True only inside an app added to the iPhone/iPad home screen: `navigator.standalone` exists
+ * only in iOS Safari, and is true only in the home-screen app. Its storage is separate from
+ * Safari, where e-mail links open.
+ */
+export function isIosHomeScreenApp(win = globalThis.window) {
+  return win?.navigator?.standalone === true
+}
+
 /** Test helper: forget any captured prompt. */
 export function resetInstallPromptForTests() {
   deferred = null
