@@ -57,7 +57,7 @@ describe('Privacy policy content', () => {
       'הנתונים נשמרים רק בדפדפן שלכם', // guest mode
       'Supabase', 'אירלנד (eu-west-1)', 'Vercel', 'fonts.googleapis.com', 'fonts.gstatic.com', // providers + transfers
       'אין חובה לפי חוק למסור לנו מידע', // mandatory vs voluntary
-      'עותק גיבוי אחד', 'השירות לא מפעיל כיום גיבויים אוטומטיים', 'רישומים טכניים אצל ספקי התשתית', // retention, no absolutes
+      'עותק גיבוי אחד', 'אנחנו לא שומרים גיבויים נוספים משלנו', 'גיבויים פנימיים ורישומים טכניים', 'ייתכן שהמידע לא יימחק מהם מיד', // retention, no absolutes
       'לעיין במידע', 'לתקן', 'למחוק', 'אם אין לכם יותר גישה לחשבון', // rights + the route for locked-out users
       'בלי פרטי המצלמה ובלי מיקום', 'קישור זמני שתוקפו עד שעה', // the private photo
     ]) expect(t).toContain(fact)
@@ -86,6 +86,9 @@ describe('Terms of use content', () => {
     for (const fact of ['הערכות', 'לא מתחייבים לזמינות רציפה', 'להוריד אותו כקובץ', 'ככל שהדין מאפשר', 'אין בתנאים האלה כדי לגרוע מזכות שעומדת לכם לפי דין', 'נודיע מראש']) {
       expect(t).toContain(fact)
     }
+    // No blanket exclusion of all liability, and no claim of owning third-party components.
+    expect(t).not.toMatch(/אין לנו אחריות לנזק|שייכים למפעיל האתר/)
+    expect(t).toContain('שייכים לבעליהם')
   })
 })
 
@@ -128,7 +131,7 @@ describe('Sign-up privacy notice (section 11)', () => {
     expect(t).toContain(`האחראי על המידע הוא ${LEGAL.controller}`) // controller
     expect(within(notice).getByRole('link', { name: LEGAL.contactEmail }).getAttribute('href')).toBe(`mailto:${LEGAL.contactEmail}`)
     expect(t).toContain('Supabase, בשרתים באירלנד') // who receives it and why
-    expect(t).toContain('לעיין במידע, לתקן אותו ולמחוק') // rights
+    expect(t).toContain('זכות לעיין במידע ולבקש לתקן אותו') // rights (sections 13–14)
     expect(within(notice).getByRole('link', { name: 'מדיניות הפרטיות' }).getAttribute('href')).toBe('/privacy')
     expect(within(notice).getByRole('link', { name: 'תנאי השימוש' }).getAttribute('href')).toBe('/terms')
     // In the form, before the submit button — no consent checkbox was added.

@@ -157,7 +157,7 @@ function LoginSection({ account }) {
   return (
     <section className="auth-section">
       <h2>פרטי התחברות</h2>
-      <p>מחוברים בתור <bdi dir="ltr">{account.user.email}</bdi></p>
+      <p>מחוברים בתור <bdi dir="ltr">{account.user.email}</bdi>. המייל משמש רק לכניסה ולמיילי המערכת (אימות ואיפוס סיסמה).</p>
       <form className="auth-form" onSubmit={changeEmail} noValidate>
         <TextField label="אימייל חדש" type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <div className="modal-actions">
